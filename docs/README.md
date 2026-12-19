@@ -13,6 +13,14 @@
 
 <br>
 
+<table>
+	<tr>
+		<td width="99999" align="center">Development of this project is entirely funded by the community. <b><a href="https://github.com/sponsors/cengiz-pz">Consider donating to support!</a></b></td>
+	</tr>
+</table>
+
+<br>
+
 <!--TO-BE-DELETED-AFTER-INIT-BEGIN-->
 </br>
 
