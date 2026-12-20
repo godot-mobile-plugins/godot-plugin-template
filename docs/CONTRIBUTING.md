@@ -367,7 +367,7 @@ root.gradle.another=another.gradle.kts
 integrationTests.enabled=true
 
 # GMP Menu release bundled into addons/GMPShared/menu/ (empty: no menu)
-gmpMenuVersion=1.0
+gmpMenuVersion=2.0
 ```
 
 Per-module extra properties and scripts are configured in each module's own `*-build.properties` file (see [Build Customization](#-build-customization) below).
