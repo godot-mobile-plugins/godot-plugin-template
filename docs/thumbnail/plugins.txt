@@ -1,0 +1,19 @@
+#
+# Copyright (c) 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
+#
+# One line per Asset Store thumbnail, rendered by render.sh:
+#   output name|icon key in template.html|title line 1|title line 2|tagline
+# Don't add platform badges (Android, iOS): the Asset Store administrators asked for them to be removed.
+#
+admob-plugin|admob|AdMob|Plugin|Banner, interstitial and rewarded ads for Godot
+connection-state-plugin|connection_state|Connection State|Plugin|Network connection status for Godot
+deeplink-plugin|deeplink|Deeplink|Plugin|App Links and Universal Links for Godot
+firebase-plugin|firebase|Firebase|Plugin|Firebase Authentication and Firestore for Godot
+gmp-menu|gmp_menu|GMP|Menu|Browse and install Godot Mobile Plugins in the editor
+inapp-review-plugin|inapp_review|In-App Review|Plugin|Google Play and App Store review prompts for Godot
+native-camera-plugin|native_camera|Native Camera|Plugin|Native camera access for Godot
+notification-scheduler-plugin|notification_scheduler|Notification Scheduler|Plugin|Local notification scheduling for Godot
+oauth2-plugin|oauth2|OAuth 2.0|Plugin|OAuth 2.0 sign-in for Godot
+qr-plugin|qr|QR|Plugin|Generate and scan QR codes in Godot
+share-plugin|share|Share|Plugin|Share text and images from Godot
+vision-plugin|vision|Vision|Plugin|On-device computer vision for Godot

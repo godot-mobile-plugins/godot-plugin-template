@@ -1,0 +1,3 @@
+# plugins.txt has one thumbnail per line, so its lines can be longer than 120 characters
+[plugins.txt]
+max_line_length = unset

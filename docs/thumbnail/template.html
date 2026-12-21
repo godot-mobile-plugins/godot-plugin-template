@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<!--
+	Copyright (c) 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
+
+	Godot Asset Store thumbnail template (1920x1080). Rendered by render.sh; see README.md.
+	Query parameters: icon (key in ICONS), l1 (title line 1), l2 (title line 2, in the accent color), tag (tagline).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+	html, body { margin: 0; padding: 0; }
+	html { background: #0d141d; }
+	#bg {
+		position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: -1;
+		background: radial-gradient(ellipse 900px 700px at 576px 540px, var(--glow) 0%, #121c29 55%, #0d141d 100%);
+	}
+	body {
+		width: 1920px; height: 1080px; overflow: hidden; position: relative;
+		font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+		color: #e8eef5;
+		display: flex; align-items: center;
+	}
+	#icon { width: 720px; height: 720px; margin-left: 150px; flex: none; }
+	.text { margin-left: 90px; width: 900px; }
+	h1 { margin: 0; font-size: 150px; font-weight: 700; line-height: 1.0; letter-spacing: -2px; white-space: nowrap; }
+	h1 span { color: var(--accent); }
+	/* Store guideline: tagline at 84px (1.5x the original 56px), wrapped into balanced lines */
+	p {
+		margin: 40px 0 0; font-size: 84px; font-weight: 500; color: #a9b8c8; line-height: 1.2;
+		text-wrap: balance;
+	}
+</style>
+</head>
+<body>
+	<div id="bg"></div>
+	<svg id="icon" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"></svg>
+	<div class="text">
+		<h1 id="title"></h1>
+		<p id="tagline"></p>
+	</div>
+<script>
+const C = "#C7CED6";
+const ICONS = {
+	deeplink: { accent: "#5aa9f0", svg: `
+		<g fill="none" stroke="#5aa9f0" stroke-width="10" stroke-linecap="round"
+			transform="rotate(-45 50 50)">
+			<path d="M44 34 H28 A16 16 0 0 0 28 66 H44"/><path d="M56 34 H72 A16 16 0 0 1 72 66 H56"/>
+			<line x1="36" y1="50" x2="64" y2="50"/>
+		</g>` },
+	admob: { accent: "#FBBC04", svg: `
+		<rect x="10" y="24" width="80" height="52" rx="12" fill="none" stroke="#FBBC04" stroke-width="7"/>
+		<text x="50" y="62" text-anchor="middle" font-family="Avenir Next, Helvetica Neue, sans-serif"
+			font-weight="700" font-size="34" fill="#FBBC04">AD</text>` },
+	connection_state: { accent: "#3D9BF0", svg: `
+		<g fill="none" stroke="#3D9BF0" stroke-width="8" stroke-linecap="round">
+			<path d="M8 38 A60 60 0 0 1 92 38"/>
+			<path d="M21 51 A42 42 0 0 1 79 51"/>
+			<path d="M34 64 A24 24 0 0 1 66 64"/>
+		</g>
+		<circle cx="50" cy="80" r="7" fill="#3D9BF0"/>` },
+	firebase: { accent: "#FF9A2E", svg: `
+		<path d="M50 8 C62 28 80 40 80 64 A30 30 0 0 1 20 64 C20 48 30 40 36 30
+			C38 42 44 48 50 50 C46 36 46 22 50 8 Z" fill="#F4511E"/>
+		<path d="M50 52 C58 60 66 66 66 76 A16 16 0 0 1 34 76 C34 68 40 62 44 56
+			C46 62 48 64 50 64 Z" fill="#FFB300"/>` },
+	inapp_review: { accent: "#FFB300", svg: `
+		<path d="M50 8 L62 36 L92 38.5 L69 58 L76 88 L50 72 L24 88 L31 58 L8 38.5 L38 36 Z"
+			fill="#FFB300" stroke="#FFB300" stroke-width="4" stroke-linejoin="round"/>` },
+	native_camera: { accent: "#FF7043", svg: `
+		<path d="M36 18 H64 L70 28 H84 A8 8 0 0 1 92 36 V76 A8 8 0 0 1 84 84 H16 A8 8 0 0 1 8 76
+			V36 A8 8 0 0 1 16 28 H30 Z" fill="#FF7043"/>
+		<circle cx="50" cy="56" r="19" fill="none" stroke="#121c29" stroke-width="7"/>` },
+	notification_scheduler: { accent: "#7BE05E", svg: `
+		<path d="M44 10 A6 6 0 0 1 56 10 V14 C70 18 76 30 76 44 V56 L84 70 H16 L24 56 V44
+			C24 30 30 18 44 14 Z" fill="#7BE05E"/>
+		<path d="M42 76 A8 8 0 0 0 58 76 Z" fill="#7BE05E"/>
+		<circle cx="70" cy="70" r="22" fill="#121c29" stroke="#7BE05E" stroke-width="6"/>
+		<path d="M70 58 V70 L79 76" fill="none" stroke="#7BE05E" stroke-width="6" stroke-linecap="round"
+			stroke-linejoin="round"/>` },
+	oauth2: { accent: "#9FB3C8", svg: `
+		<path d="M30 44 V32 A20 20 0 0 1 70 32 V44" fill="none" stroke="${C}" stroke-width="10"/>
+		<rect x="18" y="44" width="64" height="48" rx="10" fill="${C}"/>
+		<circle cx="50" cy="62" r="7" fill="#121c29"/>
+		<rect x="46.5" y="64" width="7" height="16" rx="3" fill="#121c29"/>` },
+	qr: { accent: "#9FB3C8", svg: `
+		<g fill="none" stroke="${C}" stroke-width="6" stroke-linecap="round">
+			<path d="M8 24 V12 A4 4 0 0 1 12 8 H24"/><path d="M76 8 H88 A4 4 0 0 1 92 12 V24"/>
+			<path d="M92 76 V88 A4 4 0 0 1 88 92 H76"/><path d="M24 92 H12 A4 4 0 0 1 8 88 V76"/>
+		</g>
+		<g fill="${C}">
+			<path fill-rule="evenodd" d="M22 22 H44 V44 H22 Z M29 29 V37 H37 V29 Z"/>
+			<path fill-rule="evenodd" d="M56 22 H78 V44 H56 Z M63 29 V37 H71 V29 Z"/>
+			<path fill-rule="evenodd" d="M22 56 H44 V78 H22 Z M29 63 V71 H37 V63 Z"/>
+			<rect x="56" y="56" width="8" height="8"/><rect x="70" y="56" width="8" height="8"/>
+			<rect x="63" y="63" width="8" height="8"/><rect x="56" y="70" width="8" height="8"/>
+			<rect x="70" y="70" width="8" height="8"/>
+		</g>` },
+	share: { accent: "#E35CF5", svg: `
+		<g stroke="#E35CF5" stroke-width="6" fill="none">
+			<line x1="30" y1="26" x2="70" y2="50"/><line x1="30" y1="74" x2="70" y2="50"/>
+			<circle cx="24" cy="22" r="13" fill="#121c29"/><circle cx="76" cy="50" r="13" fill="#121c29"/>
+			<circle cx="24" cy="78" r="13" fill="#121c29"/>
+		</g>` },
+	vision: { accent: "#5BE06A", svg: `
+		<path d="M6 50 C22 22 78 22 94 50 C78 78 22 78 6 50 Z" fill="none" stroke="#5BE06A" stroke-width="7"
+			stroke-linejoin="round"/>
+		<circle cx="50" cy="50" r="17" fill="none" stroke="#5BE06A" stroke-width="7"/>
+		<circle cx="50" cy="50" r="6" fill="#5BE06A"/>` },
+	gmp_menu: { accent: "#4DD0E1", svg: `
+		<g fill="none" stroke="#4DD0E1" stroke-width="7" stroke-linejoin="round">
+			<rect x="12" y="12" width="32" height="32" rx="7"/><rect x="56" y="12" width="32" height="32" rx="7"/>
+			<rect x="12" y="56" width="32" height="32" rx="7"/>
+		</g>
+		<path d="M72 58 V86 M58 72 H86" stroke="#4DD0E1" stroke-width="7" stroke-linecap="round"/>` },
+};
+
+const q = new URLSearchParams(location.search);
+const icon = ICONS[q.get("icon")];
+const accent = icon.accent;
+document.body.style.setProperty("--accent", accent);
+document.body.style.setProperty("--glow", `color-mix(in srgb, ${accent} 16%, #121c29)`);
+document.getElementById("icon").innerHTML = icon.svg;
+
+const title = document.getElementById("title");
+title.innerHTML = q.get("l1") + "<br><span>" + q.get("l2") + "</span>";
+// Shrink the title until both lines fit the text column
+let size = 150;
+while (title.scrollWidth > 900 && size > 60) { size -= 4; title.style.fontSize = size + "px"; }
+
+// Keep hyphenated words (e.g. "sign-in") on one line
+document.getElementById("tagline").innerHTML =
+	q.get("tag").replace(/(\S+-\S+)/g, '<span style="white-space: nowrap">$1</span>');
+</script>
+</body>
+</html>
