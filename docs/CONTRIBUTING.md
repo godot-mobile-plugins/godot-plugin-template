@@ -227,7 +227,7 @@ const SPM_DEPENDENCIES: Array = [ {&"url": "https://github.com/owner/repo", &"ve
 - **Bash** - For running build scripts (macOS/Linux native, Windows via WSL or Git Bash)
 
 ### Android Development
-- **Java Development Kit (JDK)** - Version 17 or higher
+- **Java Development Kit (JDK)** - Version 17 or higher, up to the newest version that the build's Gradle version [supports](https://docs.gradle.org/current/userguide/compatibility.html). The build uses the JDK in `JAVA_HOME`, or the `java` on `PATH` if it isn't set, and compiles for Java 17 with any of them.
 - **Android SDK** - With the following components:
   - Android SDK Platform Tools
   - Android SDK Build Tools (version specified in gradle)
