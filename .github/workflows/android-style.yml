@@ -10,6 +10,13 @@ on:
       - android/src/**/*.java
       - android/src/**/*.kt
       - android/src/**/*.xml
+      - .editorconfig
+      - .github/config/checkstyle.xml
+      - .github/config/prettier.xml.json
+      - .github/actions/install-ec/**
+      - .github/actions/install-ktlint/**
+      - .github/actions/install-node/**
+      - .github/workflows/android-style.yml
 jobs:
   android-style:
     runs-on: ubuntu-22.04

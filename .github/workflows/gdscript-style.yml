@@ -9,6 +9,10 @@ on:
     paths:
       - addon/src/**/*.gd
       - demo/**/*.gd
+      - .editorconfig
+      - .github/config/.gdformatrc
+      - .github/actions/install-ec/**
+      - .github/workflows/gdscript-style.yml
 jobs:
   gdscript-style:
     runs-on: ubuntu-22.04
