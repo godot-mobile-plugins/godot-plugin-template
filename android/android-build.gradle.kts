@@ -539,15 +539,23 @@ tasks {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // Let the full pipeline (coverage + printTestSummary) run even if tests fail.
-    // printTestSummary will throw a GradleException if any tests failed.
-    ignoreFailures = true
 }
 
 // afterEvaluate guarantees the test task exists when configured
 afterEvaluate {
-    tasks.named<Test>("testDebugUnitTest") {
-        // This tells Gradle: coverage report MUST run AFTER the test task finishes
-        finalizedBy("createDebugUnitTestCoverageReport")
+    val debugUnitTest =
+        tasks.named<Test>("testDebugUnitTest") {
+            // This tells Gradle: coverage report MUST run AFTER the test task finishes
+            finalizedBy("createDebugUnitTestCoverageReport")
+        }
+
+    // printTestSummary fails the build itself when a debug test failed, after the coverage report
+    // and the tables. Only then may testDebugUnitTest ignore failures: run on its own, nothing else
+    // would report them.
+    val summaryTask = tasks.named("printTestSummary")
+    gradle.taskGraph.whenReady {
+        if (hasTask(summaryTask.get())) {
+            debugUnitTest.configure { ignoreFailures = true }
+        }
     }
 }
