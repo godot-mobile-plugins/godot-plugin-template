@@ -219,13 +219,14 @@ abstract class JarFirstRule : AttributeDisambiguationRule<String> {
 
 fun buildTimestamp(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
 
-/** Registers a Copy task that assembles one build variant of the Android plugin. */
+/** Registers a Sync task that assembles one build variant of the Android plugin. */
 fun TaskContainerScope.registerAndroidBuildVariant(variant: String) {
     val taskName = "buildAndroid${variant.replaceFirstChar { it.uppercase() }}"
     val pluginDir: String by project.extra
     val repositoryRootDir: String by project.extra
+    val otherVariant = if (variant == "debug") "release" else "debug"
 
-    register<Copy>(taskName) {
+    register<Sync>(taskName) {
         description = "Copies the generated GDScript and $variant AAR binary to the plugin directory"
         group = "build"
 
@@ -245,6 +246,8 @@ fun TaskContainerScope.registerAndroidBuildVariant(variant: String) {
         )
 
         into("$pluginDir/android")
+        // Both variants are assembled in the same directory
+        preserve { include("addons/${pluginConfig.pluginName}/bin/$otherVariant/**") }
 
         from("$repositoryRootDir/addon/build/output") {
             include("addons/${pluginConfig.pluginName}/**")
@@ -310,6 +313,8 @@ tasks {
 
         destinationDir = file(demoDir)
         duplicatesStrategy = DuplicatesStrategy.WARN
+
+        doFirst { delete(installedDemoAddonFiles(demoDir, pluginConfig.pluginName)) }
 
         into(".") { from("$pluginDir/android") }
 

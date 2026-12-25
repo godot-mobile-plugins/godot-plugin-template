@@ -5,6 +5,7 @@
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
+import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -242,6 +243,110 @@ fun findSimulator(
 
 fun buildTimestamp(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
 
+// -- iOS library archives ------------------------------------------------------
+
+/** File in each xcarchive with the [iosSourceFingerprint] of the sources it was built from. */
+val sourceFingerprintFile = "source-fingerprint.txt"
+
+/** The files that determine what is in the plugin's iOS library. All are inputs of the build tasks. */
+val iosLibrarySources =
+    files(
+        fileTree("$projectDir/src") { exclude("test/**") },
+        fileTree("$projectDir/config"),
+        fileTree("$rootDir/config"),
+    )
+
+/** Returns a hash of the paths and content of [iosLibrarySources]. */
+fun iosSourceFingerprint(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    iosLibrarySources.files
+        .map { it.relativeTo(rootDir.parentFile).invariantSeparatorsPath to it }
+        .sortedBy { (path, _) -> path }
+        .forEach { (path, file) ->
+            digest.update("$path\n${file.length()}\n".toByteArray())
+            digest.update(file.readBytes())
+        }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+/**
+ * Deletes every object from the static library [lib] that doesn't belong to the plugin's own
+ * sources, such as the objects of SPM packages. [lib] must contain a single architecture.
+ */
+fun stripSpmObjects(
+    execOps: ExecOperations,
+    lib: File,
+) {
+    val listOutput = java.io.ByteArrayOutputStream()
+    execOps.exec {
+        commandLine("xcrun", "ar", "-t", lib.absolutePath)
+        standardOutput = listOutput
+    }
+
+    // `ar -t` gives one bare filename per line, e.g. "FirebaseAuth.o"
+    val allObjects: List<String> =
+        listOutput
+            .toString("UTF-8")
+            .lines()
+            .map { it.trim() }
+            .filter { it.endsWith(".o") }
+
+    // Build the set of object names that belong to the plugin's own sources.
+    // Each source file compiles to <name>.o in the archive.
+    val pluginSrcDir = file("$projectDir/src")
+    val pluginObjectNames: Set<String> =
+        fileTree(pluginSrcDir) {
+            include("**/*.mm", "**/*.m", "**/*.swift", "**/*.cpp")
+        }.files.map { it.nameWithoutExtension + ".o" }.toSet()
+
+    // In Release (WMO) builds Xcode merges all Swift sources into a single
+    // object named <scheme>.o. Preserve it unconditionally.
+    val wmoObjectName = "${pluginConfig.pluginModuleName}_plugin.o"
+
+    // Everything not produced by the plugin's own source files is a foreign
+    // SPM dependency that must be stripped.
+    val objectsToStrip: List<String> =
+        allObjects.filter { obj ->
+            obj !in pluginObjectNames && obj != wmoObjectName
+        }
+
+    if (objectsToStrip.isEmpty()) {
+        println("No SPM dependency objects found — archive is already clean.")
+    } else {
+        println("Stripping ${objectsToStrip.size} SPM object(s) from ${lib.name}:")
+        var strippedCount = 0
+        var failedObjects = mutableListOf<String>()
+
+        // macOS ar -d requires one member per invocation.
+        objectsToStrip.forEach { obj ->
+            val result =
+                execOps.exec {
+                    commandLine("xcrun", "ar", "-d", lib.absolutePath, obj)
+                    isIgnoreExitValue = true
+                }
+            if (result.exitValue == 0) {
+                println("  Stripped: $obj")
+                strippedCount++
+            } else {
+                // Member may be absent in some build variants — not fatal.
+                logger.debug("  $obj not present in ${lib.name} (skipped)")
+                failedObjects.add(obj)
+            }
+        }
+
+        if (failedObjects.isNotEmpty()) {
+            logger.warn(
+                "Warning: {} object(s) could not be stripped: {}. " +
+                    "Verify with: xcrun ar -t {}",
+                failedObjects.size,
+                failedObjects,
+                lib.absolutePath,
+            )
+        }
+        println("Stripped $strippedCount/${objectsToStrip.size} SPM object(s) from ${lib.name}")
+    }
+}
+
 /**
  * Registers one of the four iOS build variants. Runs xcodebuild archive directly
  * without delegating back to build_ios.sh.
@@ -270,7 +375,7 @@ fun TaskContainerScope.registerIosBuildTask(
     val scheme = "${pluginConfig.pluginModuleName}_plugin"
     val workspace = file("$projectDir/plugin.xcodeproj/project.xcworkspace")
     val libDir = file("$projectDir/build/lib")
-    val frameworkDir = file("$projectDir/build/framework")
+    val archiveDir = libDir.resolve("$archiveName.xcarchive")
 
     val execOps = project.objects.newInstance<Injected>().execOps
     register<Exec>(name) {
@@ -301,9 +406,11 @@ fun TaskContainerScope.registerIosBuildTask(
         inputs.property("swiftVersion", iosConfig.swiftVersion)
         inputs.property("platformVersion", iosConfig.platformVersion)
 
-        outputs.dir(libDir.resolve("$archiveName.xcarchive"))
+        outputs.dir(archiveDir)
 
         finalizedBy("copyiOSBuildArtifacts")
+
+        var sourceFingerprint = ""
 
         doFirst {
             if (iosConfig.swiftVersion.isBlank()) {
@@ -319,8 +426,11 @@ fun TaskContainerScope.registerIosBuildTask(
                 )
             }
 
-            frameworkDir.mkdirs()
             libDir.mkdirs()
+
+            // Written again once the build has succeeded, so a failed build has no fingerprint
+            archiveDir.resolve(sourceFingerprintFile).delete()
+            sourceFingerprint = iosSourceFingerprint()
 
             commandLine(
                 buildList {
@@ -328,7 +438,7 @@ fun TaskContainerScope.registerIosBuildTask(
                     add("archive")
                     addAll(listOf("-workspace", workspace.absolutePath))
                     addAll(listOf("-scheme", scheme))
-                    addAll(listOf("-archivePath", libDir.resolve("$archiveName.xcarchive").absolutePath))
+                    addAll(listOf("-archivePath", archiveDir.absolutePath))
                     addAll(listOf("-derivedDataPath", derivedDataDir.resolve(derivedDataName).absolutePath))
                     addAll(listOf("-sdk", sdk))
                     add("SKIP_INSTALL=NO")
@@ -341,7 +451,7 @@ fun TaskContainerScope.registerIosBuildTask(
         }
 
         doLast {
-            val archiveLib = libDir.resolve("$archiveName.xcarchive/Products/usr/local/lib")
+            val archiveLib = archiveDir.resolve("Products/usr/local/lib")
             val builtLib = archiveLib.resolve("lib$scheme.a")
             val renamedLib = archiveLib.resolve("${pluginConfig.pluginName}.a")
 
@@ -365,76 +475,44 @@ fun TaskContainerScope.registerIosBuildTask(
             // macOS `ar -t` prints one member name per line with no path prefix.
             // macOS `ar -d` accepts exactly one member name per invocation — passing
             // multiple names in a single call silently processes only the first.
+            // `ar` can't read libraries with several architectures, which simulator builds
+            // produce. Those are split with lipo, stripped, and combined again.
             println("Inspecting archive for SPM dependency objects to strip...")
 
-            val listOutput = java.io.ByteArrayOutputStream()
+            val archsOutput = java.io.ByteArrayOutputStream()
             execOps.exec {
-                commandLine("xcrun", "ar", "-t", renamedLib.absolutePath)
-                standardOutput = listOutput
+                commandLine("xcrun", "lipo", "-archs", renamedLib.absolutePath)
+                standardOutput = archsOutput
             }
+            val archs = archsOutput.toString("UTF-8").trim().split(" ")
 
-            // `ar -t` gives one bare filename per line, e.g. "FirebaseAuth.o"
-            val allObjects: List<String> =
-                listOutput
-                    .toString("UTF-8")
-                    .lines()
-                    .map { it.trim() }
-                    .filter { it.endsWith(".o") }
-
-            // Build the set of object names that belong to the plugin's own sources.
-            // Each source file compiles to <name>.o in the archive.
-            val pluginSrcDir = file("$projectDir/src")
-            val pluginObjectNames: Set<String> =
-                fileTree(pluginSrcDir) {
-                    include("**/*.mm", "**/*.m", "**/*.swift", "**/*.cpp")
-                }.files.map { it.nameWithoutExtension + ".o" }.toSet()
-
-            // In Release (WMO) builds Xcode merges all Swift sources into a single
-            // object named <scheme>.o. Preserve it unconditionally.
-            val wmoObjectName = "${pluginConfig.pluginModuleName}_plugin.o"
-
-            // Everything not produced by the plugin's own source files is a foreign
-            // SPM dependency that must be stripped.
-            val objectsToStrip: List<String> =
-                allObjects.filter { obj ->
-                    obj !in pluginObjectNames && obj != wmoObjectName
-                }
-
-            if (objectsToStrip.isEmpty()) {
-                println("No SPM dependency objects found — archive is already clean.")
+            if (archs.size == 1) {
+                stripSpmObjects(execOps, renamedLib)
             } else {
-                println("Stripping ${objectsToStrip.size} SPM object(s) from ${renamedLib.name}:")
-                var strippedCount = 0
-                var failedObjects = mutableListOf<String>()
-
-                // macOS ar -d requires one member per invocation.
-                objectsToStrip.forEach { obj ->
-                    val result =
+                val thinLibs =
+                    archs.map { arch ->
+                        val thinLib = temporaryDir.resolve("$arch/${renamedLib.name}")
+                        thinLib.parentFile.mkdirs()
                         execOps.exec {
-                            commandLine("xcrun", "ar", "-d", renamedLib.absolutePath, obj)
-                            isIgnoreExitValue = true
+                            commandLine(
+                                listOf("xcrun", "lipo", renamedLib.absolutePath, "-thin", arch) +
+                                    listOf("-output", thinLib.absolutePath),
+                            )
                         }
-                    if (result.exitValue == 0) {
-                        println("  Stripped: $obj")
-                        strippedCount++
-                    } else {
-                        // Member may be absent in some build variants — not fatal.
-                        logger.debug("  $obj not present in ${renamedLib.name} (skipped)")
-                        failedObjects.add(obj)
+                        println("Architecture $arch:")
+                        stripSpmObjects(execOps, thinLib)
+                        thinLib
                     }
-                }
-
-                if (failedObjects.isNotEmpty()) {
-                    logger.warn(
-                        "Warning: {} object(s) could not be stripped: {}. " +
-                            "Verify with: xcrun ar -t {}",
-                        failedObjects.size,
-                        failedObjects,
-                        renamedLib.absolutePath,
+                execOps.exec {
+                    commandLine(
+                        listOf("xcrun", "lipo", "-create") +
+                            thinLibs.map { it.absolutePath } +
+                            listOf("-output", renamedLib.absolutePath),
                     )
                 }
-                println("Stripped $strippedCount/${objectsToStrip.size} SPM object(s) from ${renamedLib.name}")
             }
+
+            archiveDir.resolve(sourceFingerprintFile).writeText(sourceFingerprint)
             println("iOS build completed at: ${buildTimestamp()}")
         }
     }
@@ -1291,20 +1369,88 @@ tasks {
         dependsOn("buildiOSDebug", "buildiOSRelease")
     }
 
+    val iosBuildTasks =
+        listOf("buildiOSDebug", "buildiOSDebugSimulator", "buildiOSRelease", "buildiOSReleaseSimulator")
+
+    register("createiOSXcframeworks") {
+        description = "Combines the device and simulator libraries of each build variant into an xcframework"
+        group = "build"
+
+        mustRunAfter(iosBuildTasks)
+
+        val libDir = file("$projectDir/build/lib")
+        val frameworkDir = file("$projectDir/build/framework")
+        val libPath = "Products/usr/local/lib/${pluginConfig.pluginName}.a"
+        val execOps = objects.newInstance<Injected>().execOps
+
+        inputs.files(iosLibrarySources)
+        inputs.files(fileTree(libDir) { include("*.xcarchive/$libPath", "*.xcarchive/$sourceFingerprintFile") })
+        outputs.dir(frameworkDir)
+
+        doLast {
+            val currentFingerprint = iosSourceFingerprint()
+
+            // Combines only libraries built from the current sources. An archive left by an earlier
+            // build would otherwise put two versions of the plugin into one xcframework.
+            fun createXcframework(
+                variantName: String,
+                archiveNames: List<String>,
+            ) {
+                val name = "${pluginConfig.pluginName}.$variantName.xcframework"
+                val output = frameworkDir.resolve(name)
+                val (current, outdated) =
+                    archiveNames
+                        .map { libDir.resolve("$it.xcarchive") }
+                        .filter { it.resolve(libPath).exists() }
+                        .partition { archive ->
+                            val fingerprint = archive.resolve(sourceFingerprintFile)
+                            fingerprint.exists() && fingerprint.readText() == currentFingerprint
+                        }
+
+                if (current.isEmpty()) {
+                    // Godot needs both variants, so the other one isn't removed when only one is built
+                    println(
+                        "Skipping $name: not built from the current sources." +
+                            if (output.exists()) " Keeping the one from an earlier build." else "",
+                    )
+                    return
+                }
+                outdated.forEach {
+                    println("Leaving ${it.name} out of $name: not built from the current sources.")
+                }
+
+                output.deleteRecursively()
+                println("Creating $name from ${current.size} slice(s): ${current.map { it.name }}")
+                execOps.exec {
+                    commandLine(
+                        buildList {
+                            add("xcodebuild")
+                            add("-create-xcframework")
+                            current.forEach { addAll(listOf("-library", it.resolve(libPath).absolutePath)) }
+                            addAll(listOf("-output", output.absolutePath))
+                        },
+                    )
+                }
+            }
+
+            createXcframework("debug", listOf("ios_debug", "sim_debug"))
+            createXcframework("release", listOf("ios_release", "sim_release"))
+        }
+    }
+
     register<Sync>("copyiOSBuildArtifacts") {
         description = "Copies iOS build artifacts (plugin xcframeworks and addon files) to the plugin directory"
         group = "build"
 
         dependsOn(
+            "createiOSXcframeworks",
             project(":addon").tasks.named("copyAssets"),
             project(":addon").tasks.named("generateGDScript"),
             project(":addon").tasks.named("generateiOSConfig"),
         )
-        mustRunAfter("buildiOSDebug", "buildiOSDebugSimulator", "buildiOSRelease", "buildiOSReleaseSimulator")
+        mustRunAfter(iosBuildTasks)
 
-        val buildDir = file(projectDir).resolve("build")
-        val frameworkDir = buildDir.resolve("framework")
-        val libDir = buildDir.resolve("lib")
+        val frameworkDir = file("$projectDir/build/framework")
         val destDir = file(pluginDir).resolve("ios")
 
         destinationDir = destDir
@@ -1315,53 +1461,12 @@ tasks {
                 .takeIf { it.exists() }
                 ?.walkBottomUp()
                 ?.forEach { it.setWritable(true) }
-
-            val execOps = objects.newInstance<Injected>().execOps
-            frameworkDir.mkdirs()
-
-            fun createXcframework(
-                variantName: String,
-                archiveNames: List<String>,
-            ) {
-                val availableLibs =
-                    archiveNames.mapNotNull { archiveName ->
-                        libDir
-                            .resolve("$archiveName/Products/usr/local/lib/${pluginConfig.pluginName}.a")
-                            .takeIf { it.exists() }
-                    }
-                if (availableLibs.isEmpty()) {
-                    println("Skipping ${pluginConfig.pluginName}.$variantName.xcframework: no build artifacts found.")
-                    return
-                }
-                val output = frameworkDir.resolve("${pluginConfig.pluginName}.$variantName.xcframework")
-                if (output.exists()) output.deleteRecursively()
-
-                println(
-                    "Creating ${pluginConfig.pluginName}.$variantName.xcframework from " +
-                        "${availableLibs.size} slice(s): " +
-                        "${availableLibs.map { it.parentFile.parentFile.parentFile.name }}",
-                )
-                execOps.exec {
-                    commandLine(
-                        buildList {
-                            add("xcodebuild")
-                            add("-create-xcframework")
-                            availableLibs.forEach { lib -> addAll(listOf("-library", lib.absolutePath)) }
-                            addAll(listOf("-output", output.absolutePath))
-                        },
-                    )
-                }
-            }
-
-            createXcframework("debug", listOf("ios_debug.xcarchive", "sim_debug.xcarchive"))
-            createXcframework("release", listOf("ios_release.xcarchive", "sim_release.xcarchive"))
         }
 
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
         // SPM dependencies are resolved by Xcode at Godot export time via the
         // project's Package.resolved. Only the plugin's own xcframeworks are copied here.
-        inputs.dir(frameworkDir).optional(true)
         outputs.dir(destDir)
 
         into("ios/plugins/${pluginConfig.pluginName}") {
@@ -1397,6 +1502,13 @@ tasks {
                 .takeIf { it.exists() }
                 ?.walkBottomUp()
                 ?.forEach { it.setWritable(true) }
+
+            delete(installedDemoAddonFiles(demoDir, pluginConfig.pluginName))
+            // An xcframework from an earlier build may have slices that the new one doesn't
+            val frameworksPath = "ios/plugins/${pluginConfig.pluginName}"
+            file("$pluginDir/ios/$frameworksPath").listFiles().orEmpty().forEach {
+                delete("$demoDir/$frameworksPath/${it.name}")
+            }
         }
 
         into(".") { from("$pluginDir/ios") }
