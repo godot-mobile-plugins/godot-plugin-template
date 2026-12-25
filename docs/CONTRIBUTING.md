@@ -1219,7 +1219,7 @@ This creates:
 - [ ] Build release archives
 - [ ] Create GitHub release
 - [ ] Upload archives to release & publish
-- [ ] Close GitHub milestone (creates a draft release with the archives and `gmp-release.json`)
+- [ ] Close GitHub milestone (builds the head of `main` and creates a draft release with the archives and `gmp-release.json`; publishing the draft tags the commit that was built)
 - [ ] Post GitHub announcement
 - [ ] Update Asset Library listing
 - [ ] Update Asset Store listing
