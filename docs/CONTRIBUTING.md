@@ -681,7 +681,7 @@ Cross-platform builds with the `build.sh` script.
 
 #### Output Locations
 
-- **GDScript code:** `addon/build/output/`
+- **GDScript code:** `addon/build/output/` (files deleted or renamed in the sources are removed here, in the built plugin and in the demo)
 - **Debug AAR:** `android/build/outputs/aar/*-debug.aar`
 - **Release AAR:** `android/build/outputs/aar/*-release.aar`
 - **Built plugin:** `common/build/plugin/`
@@ -816,7 +816,7 @@ The iOS build process involves several steps that are orchestrated automatically
 4. **Update & Resolve SPM Packages**:
    - Reads main-target dependency definitions from `ios/config/spm_dependencies.json` and injects them into the `<pluginModuleName>_plugin` target via `script/spm_manager.rb` (requires Ruby and the `xcodeproj` gem) as compile-only (`--no-link`) dependencies
    - If `ios/config/spm_test_dependencies.json` exists, injects its dependencies into the `<pluginModuleName>_plugin_tests` target as normal compile-and-link dependencies (see [Test-only SPM Dependencies](#test-only-spm-dependencies))
-   - Resolves both the plugin and test schemes with `xcodebuild -resolvePackageDependencies`
+   - Resolves the packages of both targets with `xcodebuild -resolvePackageDependencies`, and fails if that fails
 
 5. **Build XCFrameworks**:
    - Builds up to four variants via `xcodebuild archive` against the `plugin.xcodeproj/project.xcworkspace` workspace:
@@ -827,7 +827,7 @@ The iOS build process involves several steps that are orchestrated automatically
    - The `-s` flag selects simulator variants; without it, device variants are built
    - Archives are created as `.xcarchive` bundles under `ios/build/lib/`
    - After archiving, any compiled object files belonging to linked SPM dependencies are stripped from the plugin's own static library with `ar -d` (Xcode's `--no-link` only prevents Frameworks-phase linking - it still archives every compiled SPM object into the `.a` via `libtool`), so the resulting `{PluginName}.a` contains only the plugin's own object files
-   - XCFrameworks combining device and simulator slices are assembled in `ios/build/framework/`
+   - `createiOSXcframeworks` assembles one XCFramework per variant in `ios/build/framework/`. It combines the device and simulator slices that were built from the current sources, and leaves out a slice from an earlier version. For both slices, run the device build and the simulator build without changing the sources in between
    - **Only the plugin's own xcframeworks** (`PluginName.debug.xcframework`, `PluginName.release.xcframework`) are copied into the plugin directory and included in release archives
    - SPM dependency xcframeworks produced in `ios/build/DerivedData/` are **not** bundled in the archive; they are resolved by Xcode at Godot iOS export time using the `Package.resolved` file that is committed alongside the Xcode project
 
@@ -1681,11 +1681,11 @@ gem install xcodeproj --user-install
 # The build system will also install it automatically if Ruby is available.
 ```
 
-**Problem:** `ERROR: Simulator '<name>' not found` when running tests
+**Problem:** `No available simulator matches test_platform=…` when running tests
 ```bash
-# bootiOSSimulator matches test_destination_name from ios/config/ios.properties
-# against available simulators. Solution: list available simulators and update
-# test_destination_name to match an installed device:
+# bootiOSSimulator matches test_platform, test_destination_name and test_os from
+# ios/config/ios.properties against available simulators. Solution: list available
+# simulators and update these properties to match an installed device:
 xcrun simctl list devices available
 ```
 

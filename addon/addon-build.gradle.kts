@@ -170,25 +170,25 @@ tasks {
     val outputDir = extra["outputDir"] as String
 
     register<Delete>("cleanOutput") {
+        description = "Removes the generated addon files"
         group = "clean"
-        delete(
-            fileTree(outputDir) {
-                include("**/*.gd", "**/*.cfg", "**/*.png", "**/*.gdip")
-            },
-        )
-        delete(
-            fileTree("$outputDir/ios/plugins") {
-                include("**/*")
-            },
-        )
+        delete(outputDir)
     }
 
-    register<Copy>("copyAssets") {
+    // The generate tasks are Sync tasks, so that files deleted or renamed in the sources don't stay
+    // in the output. Tasks that write to the same directory preserve each other's files.
+
+    register<Sync>("copyAssets") {
         description = "Copies plugin assets such as PNG images to the output directory"
         group = "generate"
         from(addonSrcDir)
         into("$outputDir/addons/${pluginConfig.pluginName}")
         include("**/*.png")
+        // Everything else belongs to generateGDScript
+        preserve {
+            include("**")
+            exclude("**/*.png")
+        }
         inputs.files(fileTree(addonSrcDir) { include("**/*.png") })
     }
 
@@ -233,17 +233,14 @@ tasks {
         }
     }
 
-    register<Copy>("generateSharedGDScript") {
+    register<Sync>("generateSharedGDScript") {
         description = "Copies shared GDScript templates to the GMPShared output directory and replaces tokens"
         group = "generate"
-        onlyIf("shared source directory contains GDScript or config files") {
-            sharedSrcDir.exists() &&
-                fileTree(sharedSrcDir) { include("**/*.gd", "**/*.cfg", "**/*.json") }.files.isNotEmpty()
-        }
-
         from(sharedSrcDir)
         into("$outputDir/addons/GMPShared")
         include("**/*.gd", "**/*.cfg", "**/*.json")
+        // Written by installGmpMenu
+        preserve { include("menu/**") }
 
         eachFile { logger.info("Processing shared file {}", relativePath) }
 
@@ -365,7 +362,7 @@ tasks {
         }
     }
 
-    register<Copy>("generateGDScript") {
+    register<Sync>("generateGDScript") {
         description = "Copies the GDScript templates and plugin config to the output directory and replaces tokens"
         group = "generate"
         dependsOn("generateSharedGDScript", "installGmpMenu")
@@ -374,6 +371,8 @@ tasks {
         from(addonSrcDir)
         into("$outputDir/addons/${pluginConfig.pluginName}")
         include("**/*.gd", "**/*.cfg")
+        // Written by copyAssets
+        preserve { include("**/*.png") }
 
         eachFile { logger.info("Processing file {}", relativePath) }
 
@@ -411,7 +410,7 @@ tasks {
         outputs.dir("$outputDir/addons/${pluginConfig.pluginName}")
     }
 
-    register<Copy>("generateiOSConfig") {
+    register<Sync>("generateiOSConfig") {
         description = "Copies the iOS plugin config to the output directory and replaces tokens"
         group = "generate"
         mustRunAfter("generateGDScript")
@@ -563,7 +562,10 @@ tasks {
         dependsOn("copyAssets", "generateGDScript", "generateSharedGDScript", "installGmpMenu")
 
         from(integrationTestSrcDir)
-        from("$outputDir/addons") { into("addons") }
+        from("$outputDir/addons") {
+            include("${pluginConfig.pluginName}/**", "GMPShared/**")
+            into("addons")
+        }
         into(integrationTestProjectDir)
         // Keep Godot's import cache between runs; --import refreshes it.
         preserve { include(".godot/**") }

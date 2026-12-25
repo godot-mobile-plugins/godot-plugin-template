@@ -5,6 +5,7 @@
 import java.io.File
 import kotlinx.serialization.json.Json
 import org.gradle.api.Project
+import org.gradle.api.file.FileTree
 
 // -- Config loaders ------------------------------------------------------------
 //
@@ -96,5 +97,32 @@ fun Project.applyBuildConfigExtras(
         val resolved = if (path.startsWith("/")) path else "./$path"
         apply(mapOf("from" to resolved))
         logger.info("Applied extra script: {} (from BuildConfig key {})", path, label)
+    }
+}
+
+// -- Demo app ------------------------------------------------------------------
+
+/**
+ * The files an earlier installToDemo task copied into the demo's addons directory. The install
+ * tasks delete them first, so that files deleted or renamed in the sources don't stay in the demo.
+ *
+ * Leaves out Godot's .uid and .import files, which are tracked in git, and the Android libraries in
+ * bin, which an iOS install or an install of the other build variant doesn't replace. The GMPShared
+ * files are left out if the demo has other plugins, because those plugins may need them.
+ */
+fun Project.installedDemoAddonFiles(
+    demoDir: String,
+    pluginName: String,
+): FileTree {
+    val hasOtherPlugins =
+        file("$demoDir/addons")
+            .listFiles { dir -> dir.isDirectory && dir.name != pluginName && dir.name != "GMPShared" }
+            .orEmpty()
+            .any { dir -> dir.resolve("plugin.cfg").exists() }
+
+    return fileTree("$demoDir/addons") {
+        include("$pluginName/**")
+        if (!hasOtherPlugins) include("GMPShared/**")
+        exclude("**/*.uid", "**/*.import", "$pluginName/bin/**")
     }
 }
