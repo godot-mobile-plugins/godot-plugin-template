@@ -1007,7 +1007,7 @@ The test target is wired into the Xcode project as follows:
 | Scheme file | `ios/plugin.xcodeproj/xcshareddata/xcschemes/plugin_template_plugin_tests.xcscheme` |
 | Linked library | `libplugin_template_plugin.a` (the main plugin target) |
 | Target dependency | `plugin_template_plugin` (built before tests run) |
-| Header search paths | `$(SRCROOT)/src`, `$(CONFIGURATION_TEMP_DIR)/plugin_template_plugin.build/DerivedSources` |
+| Header search paths | `$(CONFIGURATION_TEMP_DIR)/plugin_template_plugin.build/DerivedSources`, `$(SRCROOT)/src/test/fixtures`, `$(SRCROOT)/src/main` |
 
 #### Writing new iOS tests
 
