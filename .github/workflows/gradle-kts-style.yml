@@ -8,6 +8,10 @@ on:
       - main
     paths:
       - '**/*.gradle.kts'
+      - .editorconfig
+      - .github/actions/install-ec/**
+      - .github/actions/install-ktlint/**
+      - .github/workflows/gradle-kts-style.yml
 jobs:
   gradle-kts-style:
     runs-on: ubuntu-22.04

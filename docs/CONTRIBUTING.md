@@ -1219,14 +1219,15 @@ This document describes each GitHub Actions workflow in `.github/workflows/`, co
 
 ---
 
-### Android Build (`android-build.yml`)
+### Android CI (`android-ci.yml`)
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
-- `common/config/**`
-- `common/*.gradle.kts`
+- `common/**`
+- `android/config/**`
 - `android/src/**`
-- `android/*.gradle.kts`
+- `android/**/*.gradle.kts`
+- `.github/workflows/android-ci.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1258,6 +1259,13 @@ Builds a debug Android AAR by invoking the `buildAndroidDebug` Gradle task from 
 - `android/src/**/*.java`
 - `android/src/**/*.kt`
 - `android/src/**/*.xml`
+- `.editorconfig`
+- `.github/config/checkstyle.xml`
+- `.github/config/prettier.xml.json`
+- `.github/actions/install-ec/**`
+- `.github/actions/install-ktlint/**`
+- `.github/actions/install-node/**`
+- `.github/workflows/android-style.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1325,6 +1333,10 @@ Builds and deploys the project's documentation site to GitHub Pages using the [Z
 
 - `addon/src/**/*.gd`
 - `demo/**/*.gd`
+- `.editorconfig`
+- `.github/config/.gdformatrc`
+- `.github/actions/install-ec/**`
+- `.github/workflows/gdscript-style.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1351,9 +1363,11 @@ Validates GDScript formatting across the addon and demo directories using two to
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
-- `addon/*.gradle.kts`
-- `android/*.gradle.kts`
-- `common/*.gradle.kts`
+- `**/*.gradle.kts`
+- `.editorconfig`
+- `.github/actions/install-ec/**`
+- `.github/actions/install-ktlint/**`
+- `.github/workflows/gradle-kts-style.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1382,12 +1396,11 @@ Validates formatting of all Gradle Kotlin DSL build files using two tools:
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
-- `common/config/**`
-- `common/**/*.gradle.kts`
-- `common/build-logic/src/**`
+- `common/**`
 - `addon/config/**`
 - `addon/src/**`
 - `addon/**/*.gradle.kts`
+- `.github/workflows/integration-ci.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1412,16 +1425,17 @@ Runs `./gradlew :addon:runIntegrationTests` from `common/`, which downloads the 
 
 ---
 
-### iOS Build (`ios-build.yml`)
+### iOS CI (`ios-ci.yml`)
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
-- `common/config/**`
-- `common/*.gradle.kts`
-- `ios/src/**`
+- `common/**`
 - `ios/config/**`
-- `ios/*.gradle.kts`
+- `ios/src/**`
+- `ios/**/*.gradle.kts`
 - `ios/*.xcodeproj/**`
+- `script/spm_manager.rb`
+- `.github/workflows/ios-ci.yml`
 
 **Runner:** `macos-latest`
 
@@ -1454,6 +1468,10 @@ Builds a debug iOS xcframework. The workflow first downloads the Godot engine so
 - `ios/src/**/*.mm`
 - `ios/src/**/*.h`
 - `ios/src/**/*.swift`
+- `.editorconfig`
+- `.github/config/.clang-format`
+- `.github/config/.swiftlint.yml`
+- `.github/workflows/ios-style.yml`
 
 **Runner:** `macos-latest`
 
@@ -1485,6 +1503,9 @@ Validates code style on all iOS source files. Three independent checks are run:
 
 - `common/config/*.properties`
 - `ios/config/*.properties`
+- `.editorconfig`
+- `.github/actions/install-ec/**`
+- `.github/workflows/properties-style.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1508,6 +1529,10 @@ Validates that all `.properties` configuration files comply with the repository'
 
 - `script/**/*.sh`
 - `script/**/*.rb`
+- `.editorconfig`
+- `.github/config/.rubocop.yml`
+- `.github/actions/install-ec/**`
+- `.github/workflows/script-style.yml`
 
 **Runner:** `ubuntu-22.04`
 
@@ -1541,7 +1566,7 @@ Several workflows reference local composite actions under `.github/actions/` rat
 
 | Action | Used by |
 |--------|---------|
-| `install-node` | `android-style`, `gradle-kts-style`, `ios-build`, `script-style` |
+| `install-node` | `android-style`, `gradle-kts-style`, `ios-ci`, `script-style` |
 | `install-ktlint` | `android-style`, `gradle-kts-style` |
 | `install-ec` | `android-style`, `gdscript-style`, `gradle-kts-style`, `properties-style`, `script-style` |
 

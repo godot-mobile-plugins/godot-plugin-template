@@ -11,6 +11,10 @@ on:
       - ios/src/**/*.mm
       - ios/src/**/*.h
       - ios/src/**/*.swift
+      - .editorconfig
+      - .github/config/.clang-format
+      - .github/config/.swiftlint.yml
+      - .github/workflows/ios-style.yml
 jobs:
   ios-style:
     runs-on: macos-latest

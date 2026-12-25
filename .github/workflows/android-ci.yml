@@ -7,11 +7,11 @@ on:
     branches:
       - main
     paths:
-      - common/config/**
-      - common/**/*.gradle.kts
+      - common/**
       - android/config/**
       - android/src/**
       - android/**/*.gradle.kts
+      - .github/workflows/android-ci.yml
 jobs:
   android-build-and-test:
     name: Android Build & Tests

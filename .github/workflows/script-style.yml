@@ -9,6 +9,10 @@ on:
     paths:
       - script/**/*.sh
       - script/**/*.rb
+      - .editorconfig
+      - .github/config/.rubocop.yml
+      - .github/actions/install-ec/**
+      - .github/workflows/script-style.yml
 jobs:
   script-style:
     runs-on: ubuntu-22.04

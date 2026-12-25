@@ -9,6 +9,9 @@ on:
     paths:
       - common/config/*.properties
       - ios/config/*.properties
+      - .editorconfig
+      - .github/actions/install-ec/**
+      - .github/workflows/properties-style.yml
 jobs:
   properties-style:
     runs-on: ubuntu-22.04
