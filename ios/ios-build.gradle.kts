@@ -405,6 +405,7 @@ fun TaskContainerScope.registerIosTestTask(
         // error so printTestSummaryiOS can display the formatted table first
         // and then throw a GradleException with a meaningful message —
         // mirroring the ignoreFailures = true pattern used in the Android build.
+        // A non-zero exit without failing tests fails this task instead (see doLast).
         isIgnoreExitValue = true
 
         dependsOn(
@@ -481,6 +482,30 @@ fun TaskContainerScope.registerIosTestTask(
 
             // Set a timeout to prevent infinite hangs (30 minutes)
             timeout = java.time.Duration.ofMinutes(30)
+        }
+
+        val execOps = project.objects.newInstance<Injected>().execOps
+
+        doLast {
+            // When xcodebuild fails but no test failed (a build or link error, for example),
+            // printTestSummaryiOS has no failure to report. Fail here, so the build doesn't end
+            // with BUILD SUCCESSFUL and the next run doesn't skip this task as UP-TO-DATE.
+            val exitValue = executionResult.get().exitValue
+            if (exitValue != 0) {
+                val resultBundle = testResultsDir.resolve("$name.xcresult")
+                val failedTests =
+                    if (resultBundle.exists()) {
+                        parseIosSuiteResults(execOps, resultBundle.absolutePath).sumOf { it.failed }
+                    } else {
+                        0
+                    }
+                if (failedTests == 0) {
+                    throw GradleException(
+                        "xcodebuild test exited with code $exitValue, but no test failed. " +
+                            "See the xcodebuild output above for the error.",
+                    )
+                }
+            }
         }
 
         finalizedBy("printTestSummaryiOS")
@@ -620,12 +645,19 @@ tasks {
                 "$expectedVersionString/$filename"
         val archiveFile = file("$godotDir.zip")
 
+        fun headersPresent() = versionFile.exists() && versionFile.readText().trim() == expectedVersionString
+
         inputs.property("godotVersion", godotConfig.godotVersion)
         inputs.property("godotReleaseType", godotConfig.godotReleaseType)
         inputs.property("godotDir", godotDir)
 
+        // The only declared output is the zip, which doLast deletes, so Gradle can't see the
+        // extracted headers. Without this, the task stays UP-TO-DATE after the Godot directory
+        // is removed and never downloads it again.
+        outputs.upToDateWhen { headersPresent() }
+
         onlyIf {
-            if (versionFile.exists() && versionFile.readText().trim() == expectedVersionString) {
+            if (headersPresent()) {
                 logger.info(
                     "Godot {} already present in {}. Skipping download.",
                     expectedVersionString,
@@ -688,6 +720,14 @@ tasks {
         val godotDirectory = file(godotDir)
         val simulatorLib = godotDirectory.resolve("bin/libgodot.ios.template_debug.arm64.simulator.a")
         val archiveFile = godotDirectory.resolve(godotConfig.godotIosSimulatorLibZip)
+
+        // The library goes into the headers' Godot directory. Extracting it first would create
+        // that directory without a GODOT_VERSION file, which downloadGodotHeaders rejects.
+        dependsOn("downloadGodotHeaders")
+
+        // As in downloadGodotHeaders: the deleted zip is the only declared output, so check the
+        // library itself or the task stays UP-TO-DATE after the Godot directory is removed.
+        outputs.upToDateWhen { simulatorLib.exists() }
 
         // Skip when the target library already exists
         onlyIf("Godot iOS Simulator library does not already exist") {
