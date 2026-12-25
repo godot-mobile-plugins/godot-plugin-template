@@ -786,7 +786,7 @@ The iOS build process involves several steps that are orchestrated automatically
    - Downloads a pre-built Godot headers archive from `github.com/godot-mobile-plugins/godot-headers`
    - Version is determined by `godotVersion` and `godotReleaseType` in `godot.properties`
    - Extracted to `ios/godot/` by default, or to the path set by `godot.dir` in `common/local.properties`
-   - The download is skipped if the correct version is already present (checked via a `GODOT_VERSION` file)
+   - The download is skipped if the correct version is already present (checked via a `GODOT_VERSION` file), and runs again if the directory has been removed
    - If the directory exists but contains a different version, the build fails with a clear error - run `./script/build_ios.sh -gG` to switch versions
 
 2. **Validate Swift Version**:
@@ -818,7 +818,7 @@ The iOS build process involves several steps that are orchestrated automatically
 #### Output Locations
 
 - **Godot headers:** `ios/godot/` (default) or path set by `godot.dir` in `common/local.properties`
-- **Godot iOS Simulator library (test runs only):** `<godot dir>/bin/libgodot.ios.template_debug.arm64.simulator.a`, downloaded automatically by `downloadGodotiOSLibrary` the first time `testiOS` runs
+- **Godot iOS Simulator library (test runs only):** `<godot dir>/bin/libgodot.ios.template_debug.arm64.simulator.a`, downloaded automatically by `downloadGodotiOSLibrary` when `testiOS` runs and the library is missing
 - **Build artifacts:** `ios/build/`
 - **xcarchives:** `ios/build/lib/ios_debug.xcarchive`, `ios_release.xcarchive`, `sim_debug.xcarchive`, `sim_release.xcarchive`
 - **Plugin XCFrameworks:** `ios/build/framework/PluginTemplatePlugin.debug.xcframework`, `PluginTemplatePlugin.release.xcframework`
@@ -964,7 +964,7 @@ cd common
 ./gradlew :ios:testiOS
 ```
 
-> **Note:** iOS tests require macOS and Xcode. Godot headers and the Godot iOS Simulator debug library are downloaded automatically as part of the `testiOS` task graph the first time tests run (skipped if already present) - there's no need to run `./script/build_ios.sh -G` first.
+> **Note:** iOS tests require macOS and Xcode. Godot headers and the Godot iOS Simulator debug library are downloaded automatically as part of the `testiOS` task graph whenever they're missing - there's no need to run `./script/build_ios.sh -G` first.
 
 #### What the pipeline does
 

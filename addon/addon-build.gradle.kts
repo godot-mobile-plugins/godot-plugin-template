@@ -494,13 +494,23 @@ tasks {
         val archiveFile = godotEditorDir.parentFile.resolve(godotConfig.godotEditorZip(platform))
         val execOps = objects.newInstance<Injected>().execOps
 
+        // The cached editor's executable, or null when the configured version isn't cached
+        fun cachedEditor(): File? =
+            findGodotEditorExecutable(godotEditorDir, platform)
+                ?.takeIf { versionFile.exists() && versionFile.readText().trim() == expectedVersionString }
+
         inputs.property("godotVersion", godotConfig.godotVersion)
         inputs.property("godotReleaseType", godotConfig.godotReleaseType)
         inputs.property("godotEditorDir", godotEditorDir.absolutePath)
 
+        // The only declared output is the zip, which doLast deletes, so Gradle can't see the
+        // extracted editor. Without this, the task stays UP-TO-DATE after the editor directory
+        // is removed and never downloads it again.
+        outputs.upToDateWhen { cachedEditor() != null }
+
         onlyIf("Godot editor is not already cached") {
-            val executable = findGodotEditorExecutable(godotEditorDir, platform)
-            if (versionFile.exists() && versionFile.readText().trim() == expectedVersionString && executable != null) {
+            val executable = cachedEditor()
+            if (executable != null) {
                 logger.lifecycle(
                     "Godot editor {} already present at {}. Skipping download.",
                     expectedVersionString,
