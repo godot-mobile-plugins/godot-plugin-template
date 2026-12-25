@@ -152,17 +152,30 @@ tasks {
                 "*.swift",
                 "*.sh",
                 "*.rb",
+                "*.toml",
+                "*.xml",
             ).joinToString(" -o ") { "-name \"$it\"" }
 
         val excludePatterns =
-            listOf("node_modules", ".git", "build", ".gradle", ".idea", "bin", "release", "framework")
+            listOf("node_modules", ".git", "build", ".gradle", ".idea", "bin", "release", "framework", "site")
                 .joinToString(" ") { "-not -path \"*/$it/*\"" }
+
+        // The iOS build downloads Godot's headers into the repository, unless godot.dir in
+        // local.properties points elsewhere. They don't follow this project's .editorconfig.
+        val godotDir: String by gradle.extra
+        val godotDirectory = project(":ios").file(godotDir)
+        val excludeGodotDir =
+            if (godotDirectory.startsWith(workingDir)) {
+                "-not -path \"./${godotDirectory.relativeTo(workingDir).path}/*\""
+            } else {
+                ""
+            }
 
         commandLine(
             "sh",
             "-c",
             """
-            files=$(find . \( $namePatterns \) $excludePatterns \
+            files=$(find . \( $namePatterns \) $excludePatterns $excludeGodotDir \
                 -not -path "./demo/addons/*" \
                 -not -name "package.json" \
                 -not -name "package-lock.json")
