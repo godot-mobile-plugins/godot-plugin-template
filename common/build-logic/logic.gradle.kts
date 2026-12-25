@@ -12,21 +12,24 @@
 //   kotlinx-serialization  ->  kotlinx-serialization-json runtime
 //
 
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     `kotlin-dsl`
     `java-gradle-plugin`
     kotlin("plugin.serialization") version embeddedKotlinVersion
 }
 
-
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
+// Compile with the JDK that runs Gradle, but target Java 17, the oldest supported version.
+// A toolchain would require JDK 17 itself, even when a newer JDK is installed.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
-kotlin {
-    jvmToolchain(17)
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(17)
 }
 
 gradlePlugin {
