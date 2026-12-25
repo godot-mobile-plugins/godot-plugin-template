@@ -11,7 +11,8 @@ def print_usage
 			Usage: ruby spm_manager.rb -a|-d [--target <name>] [--no-link] <xcodeproj> <url> <version> <product>
 
 			Options:
-				-a              Add the specified SPM dependency to the Xcode project
+				-a              Add the specified SPM dependency to the Xcode project. If the
+												project already has the package at another version, update it.
 				-d              Remove the specified SPM dependency from the Xcode project
 				--target <name> Xcode target to modify. Defaults to the first target.
 				--no-link       Add to packageProductDependencies (compile) but NOT to the
@@ -32,6 +33,35 @@ def print_usage
 				ruby spm_manager.rb -a --target firebase_plugin_tests \\
 						MyApp.xcodeproj https://github.com/firebase-ios-sdk 11.0.0 FirebaseAuth
 	USAGE
+end
+
+# Returns the requirement field that holds the version, or nil for kinds without a single version.
+def version_key_for(kind)
+	case kind
+	when 'upToNextMajorVersion', 'upToNextMinorVersion' then 'minimumVersion'
+	when 'exactVersion' then 'version'
+	end
+end
+
+# Returns the project's package reference for the URL, or nil. Local packages have no URL.
+def find_package_reference(project, url)
+	project.root_object.package_references.find do |ref|
+		ref.respond_to?(:repositoryURL) && ref.repositoryURL == url
+	end
+end
+
+# Sets the version of an existing package reference, keeping its kind of requirement.
+def update_package_version(pkg, version)
+	requirement = pkg.requirement || {}
+	version_key = version_key_for(requirement['kind'])
+
+	if version_key.nil?
+		puts "Warning: Package reference '#{pkg.repositoryURL}' uses a '#{requirement['kind']}' requirement. " \
+				"Not changing it to #{version}."
+	elsif requirement[version_key] != version
+		pkg.requirement = requirement.merge(version_key => version)
+		puts "Updated package reference '#{pkg.repositoryURL}' from #{requirement[version_key]} to #{version}."
+	end
 end
 
 # ---------------------------------------------------------------------------
@@ -122,6 +152,9 @@ begin
 	end
 
 	if option == '-a'
+		pkg = find_package_reference(project, url)
+		update_package_version(pkg, version) if pkg
+
 		existing_dep = target.package_product_dependencies.find do |dep|
 			dep.product_name == product_name
 		end
@@ -131,10 +164,6 @@ begin
 					"target '#{target.name}'. Skipping add.\n\n"
 		else
 			# Reuse an existing XCRemoteSwiftPackageReference or create one.
-			pkg = project.root_object.package_references.find do |p|
-				p.repositoryURL == url
-			end
-
 			if pkg
 				puts "Reusing existing package reference for '#{url}'."
 			else
@@ -186,9 +215,7 @@ begin
 					"target '#{target.name}'. Skipping.\n\n"
 		end
 
-		pkg_to_remove = project.root_object.package_references.find do |p|
-			p.repositoryURL == url
-		end
+		pkg_to_remove = find_package_reference(project, url)
 
 		if pkg_to_remove
 			still_in_use = project.targets.any? do |t|

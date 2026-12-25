@@ -893,6 +893,20 @@ tasks {
             }
             println()
 
+            val spmTestConfigFile = file("$projectDir/config/spm_test_dependencies.json")
+            val testDeps = if (spmTestConfigFile.exists()) readSpmDependencies(spmTestConfigFile) else emptyList()
+
+            // The Xcode project has one package reference, and so one version, per URL
+            (deps + testDeps).groupBy({ it.url }, { it.version }).forEach { (url, versions) ->
+                if (versions.distinct().size > 1) {
+                    throw GradleException(
+                        "SPM package '$url' is configured with different versions: " +
+                            "${versions.distinct().joinToString()}. Use the same version for every entry in " +
+                            "ios/config/spm_dependencies.json and ios/config/spm_test_dependencies.json.",
+                    )
+                }
+            }
+
             val rubyAvailable =
                 execOps
                     .exec {
@@ -953,9 +967,6 @@ tasks {
             } else {
                 println("Warning: No dependencies found for plugin. Skipping SPM update for main target.")
             }
-
-            val spmTestConfigFile = file("$projectDir/config/spm_test_dependencies.json")
-            val testDeps = if (spmTestConfigFile.exists()) readSpmDependencies(spmTestConfigFile) else emptyList()
 
             totalProducts = testDeps.sumOf { it.products.size }
             println("Found $totalProducts SPM test ${if (totalProducts == 1) "dependency" else "dependencies"}:")
