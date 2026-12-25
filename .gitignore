@@ -36,7 +36,7 @@ demo/assets/store_icons/*
 *.jar
 !common/gradle/wrapper/gradle-wrapper.jar
 common/build-logic/bin/
-common/build-logic/.kotlin/
+.kotlin/
 
 # Android-specific
 *.aar
