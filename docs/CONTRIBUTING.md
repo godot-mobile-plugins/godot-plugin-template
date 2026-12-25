@@ -379,6 +379,18 @@ Per-module extra properties and scripts are configured in each module's own `*-b
 - `godotReleaseType` - Determines which Godot binary to download
 - `gmpMenuVersion` - [GMP Menu](https://github.com/godot-mobile-plugins/gmp-menu) release bundled with the addon (see [GMP Menu](#gmp-menu))
 
+#### Shared scripts
+
+Every plugin ships the scripts in `addon/src/shared/` (`GmpLogger.gd` and `SpmDependency.gd`), and they are installed into `addons/GMPShared/`. All GMP plugins in a project share that folder, so the plugin that was installed last decides which version of the scripts the project uses. Installing an older release of one plugin can therefore replace newer shared scripts that another plugin uses.
+
+A plugin script that calls a shared function missing from the installed version doesn't compile, and the plugin then doesn't load. A version check inside the plugin can't report this, because it doesn't load either. To avoid the problem:
+
+- **Use only the functions that every release has:** `GmpLogger.log_error()`, `log_warn()` and `log_info()`, and the functions of `SpmDependency`. `GmpLogger.error()`, `warn()` and `info()` are missing from releases built with template v7. To include the plugin name in a message, put it in the text: `GmpLogger.log_info("%s: ..." % PLUGIN_NAME)`.
+- **Don't remove or change these functions**, because released plugins call them.
+- **Put new helper functions in the plugin's own folder**, not in the shared scripts. If the script has a `class_name`, make it specific to the plugin.
+
+The `test_gmp_shared_compatibility.gd` integration test checks the first two rules. It is the same in every plugin, so copy it unchanged when you sync a plugin with the template.
+
 #### GMP Menu
 
 Every plugin ships the GMP Menu editor plugin in `addons/GMPShared/menu/`. It is not part of this repository: the `downloadGmpMenu` task downloads `GmpMenu-v<gmpMenuVersion>.zip` from the [gmp-menu releases](https://github.com/godot-mobile-plugins/gmp-menu/releases), and `installGmpMenu` extracts it into the addon output whenever the GDScript is generated. The release includes `gmp.json`, the plugin catalog the menu shows when the Godot editor is offline.
@@ -1083,6 +1095,7 @@ addon/src/test/integration/
 │   ├-- IntegrationTest.gd           # Base class for test suites (assertions, expect_error)
 │   └-- ErrorCollector.gd            # Captures engine errors so unexpected ones fail the test
 └-- tests/
+    ├-- test_gmp_shared_compatibility.gd         # Plugin works with the shared scripts of older releases
     ├-- test_plugin_template_loading.gd          # Addon files load without errors
     └-- test_plugin_template_without_native.gd   # Behavior when the mobile plugin is missing
 ```

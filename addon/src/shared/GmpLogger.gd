@@ -17,6 +17,11 @@ static func log_info(a_description: String) -> void:
 	print_rich("[color=lime]INFO: %s[/color]" % [a_description])
 
 
+# Plugins must not call the functions below. An older GMP plugin release can replace this script
+# with a version that doesn't have them, and scripts that call them then fail to compile.
+# They are kept for the plugin releases that already use them.
+
+
 static func error(a_plugin_name: String, a_description: String) -> void:
 	log_error("%s: %s" % [a_plugin_name, a_description])
 
