@@ -1144,8 +1144,11 @@ tasks {
 
         val xcodeproj = "$projectDir/plugin.xcodeproj"
 
-        inputs.file("$projectDir/config/spm_dependencies.json")
-        inputs.file("$projectDir/config/spm_test_dependencies.json")
+        // Both files are optional. inputs.file() would fail the build if one of them doesn't exist.
+        inputs.files(
+            "$projectDir/config/spm_dependencies.json",
+            "$projectDir/config/spm_test_dependencies.json",
+        )
         inputs.files(fileTree(xcodeproj) { include("**/*.pbxproj", "**/project.pbxproj") })
 
         outputs.file("$xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
