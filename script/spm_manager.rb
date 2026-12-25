@@ -35,12 +35,13 @@ def print_usage
 	USAGE
 end
 
-# The requirement field that holds the version, for each kind that has a single version.
-VERSION_KEYS = {
-	'upToNextMajorVersion' => 'minimumVersion',
-	'upToNextMinorVersion' => 'minimumVersion',
-	'exactVersion' => 'version'
-}.freeze
+# Returns the requirement field that holds the version, or nil for kinds without a single version.
+def version_key_for(kind)
+	case kind
+	when 'upToNextMajorVersion', 'upToNextMinorVersion' then 'minimumVersion'
+	when 'exactVersion' then 'version'
+	end
+end
 
 # Returns the project's package reference for the URL, or nil. Local packages have no URL.
 def find_package_reference(project, url)
@@ -52,7 +53,7 @@ end
 # Sets the version of an existing package reference, keeping its kind of requirement.
 def update_package_version(pkg, version)
 	requirement = pkg.requirement || {}
-	version_key = VERSION_KEYS[requirement['kind']]
+	version_key = version_key_for(requirement['kind'])
 
 	if version_key.nil?
 		puts "Warning: Package reference '#{pkg.repositoryURL}' uses a '#{requirement['kind']}' requirement. " \
