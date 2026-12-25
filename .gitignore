@@ -19,6 +19,9 @@ demo/addons/GMPShared/**
 !demo/addons/GMPShared/**/
 !demo/addons/GMPShared/**/*.import
 !demo/addons/GMPShared/**/*.uid
+# GMP Menu, which the build installs into the demo. Godot generates .uid files for its scripts,
+# but nothing refers to them, and tracking them means a commit whenever the menu adds a script.
+demo/addons/GMPShared/menu/
 demo/android
 demo/ios
 demo/assets/*Plugin
