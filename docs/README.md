@@ -43,6 +43,18 @@ or optionally specify the name of the plugin author and author's GitHub username
 ```
 $ godot-plugin-template > ./script/init.sh -n NameOfYourPlugin -a "Author Name" -g "github-username"
 ```
+The name must start with an uppercase letter, because it is also used for the plugin's classes.
+
+**Use the `-o` option if the repository doesn't belong to the `godot-mobile-plugins` organization:**
+
+```
+$ godot-plugin-template > ./script/init.sh -n NameOfYourPlugin -a "Author Name" -g "github-username" -o "repository-owner"
+```
+The links to the plugin's repository then point to `repository-owner/godot-name-of-your-plugin`.
+
+**Install `clang-format` and `gdformat` before running the script:**
+
+The length of the plugin's name changes where lines have to be wrapped, so the script formats the renamed code at the end. If one of the tools is missing, the script prints a warning, and the style checks may fail until you format the code with `./script/build.sh -f`.
 
 </br>
 

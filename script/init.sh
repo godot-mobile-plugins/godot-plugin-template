@@ -12,6 +12,7 @@ plugin_node_name=""
 dry_run=false
 author_name=""
 github_username=""
+repository_owner=""
 
 # Portable in-place sed handling
 sed_cmd=(sed)
@@ -27,13 +28,16 @@ function display_help()
 	"$SCRIPT_DIR"/echocolor.sh -y "The " -Y "$0 script" -y " renames plugin template files and content"
 	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Syntax:"
-	"$SCRIPT_DIR"/echocolor.sh -y "	$0 -n <plugin node name> [-h|a <author name>|g <GitHub username>|-d]"
+	"$SCRIPT_DIR"/echocolor.sh -y "	$0 -n <plugin node name> [-a <author name>] [-g <GitHub username>]"
+	"$SCRIPT_DIR"/echocolor.sh -y "		[-o <repository owner>] [-d] [-h]"
 	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Options:"
 	"$SCRIPT_DIR"/echocolor.sh -y "	h	display usage information"
-	"$SCRIPT_DIR"/echocolor.sh -y "	n	specify the name of the plugin node (eg. ConnectionState)"
+	"$SCRIPT_DIR"/echocolor.sh -y "	n	specify the name of the plugin node in PascalCase (eg. ConnectionState)"
 	"$SCRIPT_DIR"/echocolor.sh -y "	a	specify the name of the plugin author (eg. 'Maria Wang')"
 	"$SCRIPT_DIR"/echocolor.sh -y "	g	specify the GitHub username of the plugin author (eg. mariawang)"
+	"$SCRIPT_DIR"/echocolor.sh -y "	o	specify the GitHub user or organization that owns the repository (eg. mariawang);"
+	"$SCRIPT_DIR"/echocolor.sh -y "		not needed for repositories of the godot-mobile-plugins organization"
 	"$SCRIPT_DIR"/echocolor.sh -y "	d	dry-run mode; show what would be done without making changes"
 	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Examples:"
@@ -43,6 +47,8 @@ function display_help()
 	"$SCRIPT_DIR"/echocolor.sh -y "		$> $0 -n OneStopShop -d"
 	"$SCRIPT_DIR"/echocolor.sh -y "	* Create a OneStopShop plugin & specify author information"
 	"$SCRIPT_DIR"/echocolor.sh -y "		$> $0 -n OneStopShop -a 'Maria Wang' -g mariawang"
+	"$SCRIPT_DIR"/echocolor.sh -y "	* Create a OneStopShop plugin in the repository mariawang/godot-one-stop-shop"
+	"$SCRIPT_DIR"/echocolor.sh -y "		$> $0 -n OneStopShop -a 'Maria Wang' -g mariawang -o mariawang"
 	echo
 }
 
@@ -60,6 +66,12 @@ function display_status()
 function display_error()
 {
 	"$SCRIPT_DIR"/echocolor.sh -r "Error: $1"
+}
+
+
+function display_warning()
+{
+	"$SCRIPT_DIR"/echocolor.sh -y "Warning: $1"
 }
 
 
@@ -192,7 +204,58 @@ rename_template() {
 	echo
 }
 
-while getopts ":hn:da:g:" option; do
+format_objc() {
+	find "$ROOT_DIR/ios/src" -type f \( -name "*.m" -o -name "*.mm" -o -name "*.h" \) \
+		-exec clang-format -i --style=file:"$ROOT_DIR/.github/config/.clang-format" {} +
+}
+
+
+format_gdscript() {
+	# gdformat only reads its configuration from the directory it runs in or a parent of it.
+	# The excluded files are the ones that the style check doesn't cover either.
+	local config="$ROOT_DIR/.gdformatrc"
+	local result=0
+
+	cp "$ROOT_DIR/.github/config/.gdformatrc" "$config" || return 1
+	(
+		cd "$ROOT_DIR" || exit 1
+		find addon/src demo -type f -name "*.gd" \
+			-not -name "*Plugin.gd" \
+			-not -path "demo/addons/*" \
+			-exec gdformat {} +
+	) || result=$?
+	rm -f "$config"
+
+	return $result
+}
+
+
+format_source() {
+	# format_source <dry_run> <language> <tool> <format function>
+	#
+	# The new name changes the length of the lines that contain it, so lines have to be wrapped
+	# differently to pass the style checks. A missing or failing tool doesn't stop the
+	# initialization: the code works without it, and can be formatted later.
+	local dry_run="$1"
+	local language="$2"
+	local tool="$3"
+	local format_function="$4"
+
+	if ! command -v "$tool" >/dev/null 2>&1; then
+		display_warning "$tool is not installed, so the $language code stays unformatted"
+		unformatted=true
+	elif $dry_run; then
+		echo "Would format $language code with $tool"
+	elif "$format_function"; then
+		echo "Formatted $language code with $tool"
+	else
+		display_warning "$tool failed, so the $language code stays unformatted"
+		unformatted=true
+	fi
+}
+
+
+while getopts ":hn:da:g:o:" option; do
 	case $option in
 		h)
 			display_help
@@ -208,6 +271,9 @@ while getopts ":hn:da:g:" option; do
 			;;
 		g)
 			github_username=$OPTARG
+			;;
+		o)
+			repository_owner=$OPTARG
 			;;
 		:)
 			display_error "Option -$OPTARG requires a value"
@@ -233,8 +299,32 @@ if ! [[ "$plugin_node_name" =~ ^[A-Za-z][A-Za-z0-9]*$ ]]; then
 	exit 1
 fi
 
+# The style checks require Java and Swift class names to start with an uppercase letter
+if [[ "$plugin_node_name" == [[:lower:]]* ]]; then
+	display_error "Plugin node name must start with an uppercase letter (eg. ConnectionState)"
+	exit 1
+fi
+
+if [[ -n "$repository_owner" ]] && ! [[ "$repository_owner" =~ ^[A-Za-z0-9-]+$ ]]; then
+	display_error "Repository owner must be a GitHub user or organization name (eg. mariawang)"
+	exit 1
+fi
+
 if $dry_run; then
 	display_status "Dry-run mode enabled: No changes will be made"
+fi
+
+
+# Must run before the plugin's name is replaced: the new name can be that of an existing plugin
+if [[ -n "$repository_owner" ]]; then
+	display_status "Replacing repository owner 'godot-mobile-plugins' with '$repository_owner'"
+	for separator in "/" "%2F"; do
+		replace_string "$dry_run" "$ROOT_DIR" \
+			"godot-mobile-plugins${separator}godot-plugin-template" "$repository_owner${separator}godot-plugin-template"
+	done
+else
+	echo "Repository owner not specified. Skipping."
+	echo
 fi
 
 
@@ -243,6 +333,14 @@ display_status "Replacing 'PluginTemplate' with '$plugin_node_name'"
 replace_string "$dry_run" "$ROOT_DIR" "PluginTemplate" "$plugin_node_name"
 echo
 rename_template "$dry_run" "$ROOT_DIR" "PluginTemplate" "$plugin_node_name"
+
+
+first_part=${node_name_parts[0]}
+camelcase_plugin_node_name="$(printf '%s' "$first_part" | tr '[:upper:]' '[:lower:]')${plugin_node_name#"$first_part"}"
+display_status "Replacing 'pluginTemplate' with '$camelcase_plugin_node_name'"
+replace_string "$dry_run" "$ROOT_DIR" "pluginTemplate" "$camelcase_plugin_node_name"
+echo
+rename_template "$dry_run" "$ROOT_DIR" "pluginTemplate" "$camelcase_plugin_node_name"
 
 
 lowercase_plugin_node_name=$(printf '%s' "$plugin_node_name" | tr '[:upper:]' '[:lower:]')
@@ -299,6 +397,16 @@ if [[ -n "$github_username" ]]; then
 else
 	echo "GitHub username not specified. Skipping."
 	echo
+fi
+
+
+display_status "Formatting source code"
+unformatted=false
+format_source "$dry_run" "Objective-C" "clang-format" format_objc
+format_source "$dry_run" "GDScript" "gdformat" format_gdscript
+if $unformatted; then
+	echo
+	display_warning "The style checks may fail until the code is formatted with: ./script/build.sh -f"
 fi
 
 
