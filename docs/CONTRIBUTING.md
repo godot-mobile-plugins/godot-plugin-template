@@ -993,7 +993,12 @@ Running `testiOS` triggers the following, in order:
    If no simulator UDID is available (e.g. `bootiOSSimulator` was skipped and `SIMULATOR_UDID` isn't set in the environment), the destination falls back to `platform=<test_platform>,name=<test_destination_name>,OS=<test_os>` built from `ios.properties`.
 6. **Print a summary** - `testiOS` is `finalizedBy` `printTestSummaryiOS`, which reads the `.xcresult` bundle with `xcrun xcresulttool` and `xcrun xccov` (iOS-specific) and prints the shared TEST RESULTS table (per-suite pass/fail counts) and CODE COVERAGE table (line coverage per target). See [Shared test reporting](#shared-test-reporting).
 
-`testiOS` ignores the `xcodebuild` exit code so the summary always runs; `printTestSummaryiOS` then fails the build if any test failed.
+The build fails in either of these cases:
+
+- **A test failed:** `printTestSummaryiOS` fails the build after printing the tables.
+- **`xcodebuild` failed but no test did**, for example because the tests don't compile: `testiOS` fails with `xcodebuild test exited with code <n>, but no test failed`. The summary then prints `No test results found`, and the cause is in the `xcodebuild` output above it.
+
+`testiOS` is skipped as `UP-TO-DATE` only after a run without failures. After a failed or interrupted run, the next `testiOS` runs the tests again.
 
 #### Output
 
