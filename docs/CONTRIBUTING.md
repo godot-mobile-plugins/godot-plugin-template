@@ -130,7 +130,6 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   ├-- build_ios.sh                         # iOS build script
 │   ├-- install.sh                           # Plugin installation script
 │   ├-- run_gradle_task.sh                   # Gradle task runner
-│   ├-- get_config_property.sh               # Configuration reader
 │   └-- spm_manager.rb                       # Ruby script for managing SPM dependencies in Xcode project
 │
 ├-- docs/                                  # Documentation
@@ -1601,11 +1600,13 @@ Several workflows reference local composite actions under `.github/actions/` rat
 
 ```bash
 # Using install script
-./script/install.sh -t /path/to/your/project -z /path/to/PluginTemplatePlugin-*.zip
+./script/install.sh -t /path/to/your/project -z /path/to/release-archive.zip
 
 # Example
 ./script/install.sh -t ~/MyGame -z release/PluginTemplatePlugin-Multi-v1.0.zip
 ```
+
+The target is the directory that contains `project.godot`. The script copies the contents of the archive's `res/` directory into it, so the plugin ends up in `addons/` and, for iOS, in `ios/plugins/`. Existing files are overwritten, and other files in the project are left alone.
 
 ---
 
