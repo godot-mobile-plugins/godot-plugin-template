@@ -138,6 +138,17 @@ fun parseIosSuiteResults(
     }.getOrDefault(emptyList())
 }
 
+/** Returns the number of failed tests in [resultBundle], or 0 when there is no bundle. */
+fun countFailedIosTests(
+    execOps: ExecOperations,
+    resultBundle: File,
+): Int =
+    if (resultBundle.exists()) {
+        parseIosSuiteResults(execOps, resultBundle.absolutePath).sumOf { it.failed }
+    } else {
+        0
+    }
+
 /**
  * Parses line-coverage data from an xcresult bundle using
  * `xcrun xccov view --report --json`. Returns one [CoverageRow] per
@@ -423,10 +434,16 @@ fun TaskContainerScope.registerIosTestTask(
         val godotDir: String by gradle.extra
         val workspace = file("$projectDir/plugin.xcodeproj/project.xcworkspace")
         val testResultsDir = file("$projectDir/build/TestResults")
+        val resultBundle = testResultsDir.resolve("$name.xcresult")
+        val execOps = project.objects.newInstance<Injected>().execOps
 
         inputs.dir("$projectDir/src/main")
         inputs.dir("$projectDir/src/test")
         outputs.dir(testResultsDir)
+        // This task succeeds when tests fail (see isIgnoreExitValue above). Without this check, the
+        // next run would skip the tests and report the old failures again, even if they came from
+        // an interrupted run.
+        outputs.upToDateWhen { countFailedIosTests(execOps, resultBundle) == 0 }
 
         onlyIf("iOS test scheme exists") {
             workspace.exists()
@@ -436,7 +453,6 @@ fun TaskContainerScope.registerIosTestTask(
 
         doFirst {
             // Delete the existing result bundle to avoid xcodebuild errors
-            val resultBundle = testResultsDir.resolve("$name.xcresult")
             if (resultBundle.exists()) {
                 resultBundle.deleteRecursively()
             }
@@ -484,27 +500,16 @@ fun TaskContainerScope.registerIosTestTask(
             timeout = java.time.Duration.ofMinutes(30)
         }
 
-        val execOps = project.objects.newInstance<Injected>().execOps
-
         doLast {
             // When xcodebuild fails but no test failed (a build or link error, for example),
             // printTestSummaryiOS has no failure to report. Fail here, so the build doesn't end
             // with BUILD SUCCESSFUL and the next run doesn't skip this task as UP-TO-DATE.
             val exitValue = executionResult.get().exitValue
-            if (exitValue != 0) {
-                val resultBundle = testResultsDir.resolve("$name.xcresult")
-                val failedTests =
-                    if (resultBundle.exists()) {
-                        parseIosSuiteResults(execOps, resultBundle.absolutePath).sumOf { it.failed }
-                    } else {
-                        0
-                    }
-                if (failedTests == 0) {
-                    throw GradleException(
-                        "xcodebuild test exited with code $exitValue, but no test failed. " +
-                            "See the xcodebuild output above for the error.",
-                    )
-                }
+            if (exitValue != 0 && countFailedIosTests(execOps, resultBundle) == 0) {
+                throw GradleException(
+                    "xcodebuild test exited with code $exitValue, but no test failed. " +
+                        "See the xcodebuild output above for the error.",
+                )
             }
         }
 
