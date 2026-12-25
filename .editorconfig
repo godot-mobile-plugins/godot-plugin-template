@@ -34,3 +34,9 @@ max_line_length = unset
 # Properties
 [*.json]
 max_line_length = unset
+
+# TOML inline tables can't span lines
+[*.toml]
+indent_style = space
+indent_size = 2
+max_line_length = unset

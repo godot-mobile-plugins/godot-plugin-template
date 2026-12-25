@@ -852,7 +852,7 @@ These delegate to the following per-language Gradle sub-tasks:
 | `checkKtsFormat` | `formatKtsSource` | Gradle KTS | ktlint | common |
 | `checkBashScriptFormat` | `applyBashScriptFormat` | Bash | shellcheck | common |
 | `checkRubyScriptFormat` | `applyRubyScriptFormat` | Ruby | Rubocop | common |
-| `checkEditorConfig` | _(n/a)_ | All files | editorconfig-checker | common |
+| `checkEditorConfig` | _(n/a)_ | All source and config files except Markdown and YAML | editorconfig-checker | common |
 
 Sub-tasks can also be run individually. For example, to check only GDScript formatting:
 
