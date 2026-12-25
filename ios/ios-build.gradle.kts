@@ -7,6 +7,7 @@ import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 plugins {
@@ -190,6 +191,51 @@ fun parseIosCoverage(
                 CoverageRow(name, covered, total)
             }.sortedBy { it.name }
     }.getOrDefault(emptyList())
+}
+
+// -- Simulator selection -------------------------------------------------------
+
+val simulatorBootTimeoutSeconds = 120L
+
+/**
+ * Finds the simulator to run the tests on in the output of `simctl list devices available -j`.
+ *
+ * @param platform  `test_platform`, e.g. "iOS Simulator"
+ * @param name      `test_destination_name`, e.g. "iPhone 17"
+ * @param os        `test_os`: "latest" for the newest runtime that has the device, or a version.
+ *                  "26" matches the newest 26.x runtime. Patch versions are ignored, because
+ *                  simctl's runtime identifiers don't include them.
+ * @return the UDID and OS version of the simulator, or null when none matches
+ */
+fun findSimulator(
+    devicesJson: String,
+    platform: String,
+    name: String,
+    os: String,
+): Pair<String, String>? {
+    @Suppress("UNCHECKED_CAST")
+    val parsed = groovy.json.JsonSlurper().parseText(devicesJson) as Map<String, Any>
+
+    @Suppress("UNCHECKED_CAST")
+    val devicesByRuntime = parsed["devices"] as Map<String, List<Map<String, Any>>>
+
+    // Runtime identifiers look like com.apple.CoreSimulator.SimRuntime.iOS-26-5
+    val runtimePrefix = "com.apple.CoreSimulator.SimRuntime.${platform.removeSuffix(" Simulator")}-"
+    val requestedVersion = if (os == "latest") emptyList() else os.split(".").take(2).map { it.toIntOrNull() }
+
+    return devicesByRuntime
+        .filterKeys { it.startsWith(runtimePrefix) }
+        .map { (runtime, devices) ->
+            runtime.removePrefix(runtimePrefix).split("-").map { it.toIntOrNull() ?: 0 } to devices
+        }.filter { (version, _) -> version.take(requestedVersion.size) == requestedVersion }
+        .sortedWith(
+            compareByDescending<Pair<List<Int>, List<Map<String, Any>>>> { (version, _) -> version[0] }
+                .thenByDescending { (version, _) -> version.getOrElse(1) { 0 } },
+        ).firstNotNullOfOrNull { (version, devices) ->
+            devices
+                .firstOrNull { it["name"] == name && it["isAvailable"] == true }
+                ?.let { it["udid"] as String to version.joinToString(".") }
+        }
 }
 
 // -- Helpers -------------------------------------------------------------------
@@ -1030,36 +1076,27 @@ tasks {
         val execOps = objects.newInstance<Injected>().execOps
 
         doLast {
-            // Resolve main plugin scheme
-            execOps.exec {
-                commandLine(
-                    "xcodebuild",
-                    "-resolvePackageDependencies",
-                    "-project",
-                    xcodeproj,
-                    "-scheme",
-                    "${pluginConfig.pluginModuleName}_plugin",
-                    "-derivedDataPath",
-                    derivedDataDir.absolutePath,
-                    "GODOT_DIR=$godotDir",
+            // Packages are resolved for the whole project, so this includes the test target's
+            val result =
+                execOps.exec {
+                    commandLine(
+                        "xcodebuild",
+                        "-resolvePackageDependencies",
+                        "-project",
+                        xcodeproj,
+                        "-scheme",
+                        "${pluginConfig.pluginModuleName}_plugin",
+                        "-derivedDataPath",
+                        derivedDataDir.absolutePath,
+                        "GODOT_DIR=$godotDir",
+                    )
+                    isIgnoreExitValue = true
+                }
+            if (result.exitValue != 0) {
+                throw GradleException(
+                    "Couldn't resolve the SPM dependencies (xcodebuild exited with code ${result.exitValue}). " +
+                        "See the xcodebuild output above for the error.",
                 )
-                isIgnoreExitValue = true
-            }
-
-            // Resolve test scheme
-            execOps.exec {
-                commandLine(
-                    "xcodebuild",
-                    "-resolvePackageDependencies",
-                    "-project",
-                    xcodeproj,
-                    "-scheme",
-                    "${pluginConfig.pluginModuleName}_plugin_tests",
-                    "-derivedDataPath",
-                    derivedDataDir.absolutePath,
-                    "GODOT_DIR=$godotDir",
-                )
-                isIgnoreExitValue = true
             }
         }
     }
@@ -1442,69 +1479,58 @@ tasks {
     }
 
     register("bootiOSSimulator") {
-        description = "Boots the configured iOS Simulator (headless) and waits for SpringBoard"
+        description = "Boots the configured iOS Simulator (headless) and waits until it has finished booting"
         group = "setup"
 
         val execOps = objects.newInstance<Injected>().execOps
         val extraProps = project.extra
 
         doLast {
-            val destName = iosConfig.testDestinationName
-
             val listOutput = java.io.ByteArrayOutputStream()
             execOps.exec {
                 commandLine("xcrun", "simctl", "list", "devices", "available", "-j")
                 standardOutput = listOutput
             }
 
-            // Parse xcrun JSON output
-            val jsonSlurper = groovy.json.JsonSlurper()
-
-            @Suppress("UNCHECKED_CAST")
-            val parsed = jsonSlurper.parseText(listOutput.toString("UTF-8")) as Map<String, Any>
-
-            @Suppress("UNCHECKED_CAST")
-            val devices = parsed["devices"] as Map<String, List<Map<String, Any>>>
-
-            var udid: String? = null
-            for ((_, devs) in devices) {
-                for (dev in devs) {
-                    if (dev["name"] == destName && dev["isAvailable"] == true) {
-                        udid = dev["udid"] as String
-                        break
-                    }
-                }
-                if (udid != null) break
-            }
-
-            if (udid.isNullOrBlank()) {
+            val simulator =
+                findSimulator(
+                    listOutput.toString("UTF-8"),
+                    iosConfig.testPlatform,
+                    iosConfig.testDestinationName,
+                    iosConfig.testOs,
+                )
+            if (simulator == null) {
                 execOps.exec { commandLine("xcrun", "simctl", "list", "devices", "available") }
-                throw GradleException("ERROR: Simulator '$destName' not found.")
+                throw GradleException(
+                    "No available simulator matches test_platform=${iosConfig.testPlatform}, " +
+                        "test_destination_name=${iosConfig.testDestinationName} and test_os=${iosConfig.testOs} " +
+                        "in ios/config/ios.properties. See the list of available simulators above.",
+                )
             }
 
-            logger.lifecycle("Booting simulator UDID: {}", udid)
+            val (udid, osVersion) = simulator
+            logger.lifecycle("Booting simulator {} (OS {}, UDID {})", iosConfig.testDestinationName, osVersion, udid)
 
-            // Headless simulator boot
-            execOps.exec {
-                commandLine("xcrun", "simctl", "boot", udid)
-                isIgnoreExitValue = true // already booted is OK
+            // Boots the simulator if needed (-b) and waits until it has finished booting
+            val bootProcess =
+                ProcessBuilder("xcrun", "simctl", "bootstatus", udid, "-b")
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            try {
+                if (!bootProcess.waitFor(simulatorBootTimeoutSeconds, TimeUnit.SECONDS)) {
+                    logger.warn(
+                        "The simulator hasn't finished booting after {} seconds. Continuing without waiting for it.",
+                        simulatorBootTimeoutSeconds,
+                    )
+                } else if (bootProcess.exitValue() != 0) {
+                    logger.warn("Couldn't boot the simulator (simctl exited with code {}).", bootProcess.exitValue())
+                } else {
+                    logger.lifecycle("Simulator ready.")
+                }
+            } finally {
+                bootProcess.destroy()
             }
-
-            // Ensure boot is complete (with 2-minute timeout)
-            val bashTimeoutScript =
-                """
-                xcrun simctl bootstatus $udid -b &
-                BOOT_PID=$!;
-                (sleep 30 && kill ${'$'}BOOT_PID 2>/dev/null) &
-                wait ${'$'}BOOT_PID
-                """.trimIndent().replace("\n", " ")
-
-            execOps.exec {
-                commandLine("sh", "-c", bashTimeoutScript)
-                isIgnoreExitValue = true // Don't fail if timeout occurs
-            }
-
-            logger.lifecycle("SpringBoard ready. UUD: {}", udid)
 
             // Save UDID for the testiOS task to consume
             extraProps.set("SIMULATOR_UDID", udid)

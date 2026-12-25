@@ -31,7 +31,7 @@ function display_help()
 	echo_yellow "libraries and configuration."
 	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Syntax:"
-	echo_yellow "	$0 [-a|A|b|c|C|d|D|h|i|I|M|R|t|z|Z]"
+	echo_yellow "	$0 [-a|A|b|c|C|d|D|f|h|i|I|M|R|t|v] [-- <platform build options>]"
 	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Options:"
 	echo_yellow "	a	build plugin for the Android platform"
@@ -44,23 +44,23 @@ function display_help()
 	echo_yellow "	f	fix source code format issues"
 	echo_yellow "	h	display usage information"
 	echo_yellow "	i	build plugin for the iOS platform"
-	echo_yellow "	I	build and create iOS release archive (assumes Godot is already downloaded)"
-	echo_yellow "	M	build and create multi-platform release archive (assumes Godot is already downloaded)"
-	echo_yellow "	R	build and create all release archives (assumes Godot is already downloaded)"
+	echo_yellow "	I	build and create iOS release archive"
+	echo_yellow "	M	build and create multi-platform release archive"
+	echo_yellow "	R	build and create all release archives"
 	echo_yellow "	t	run tests"
 	echo_yellow "	v	verify source code format compliance"
 	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Examples:"
-	echo_yellow "	* clean existing build, do a release build for Android, and create archive"
+	echo_yellow "	* do a release build for Android, and create archive"
 	echo_yellow "		$> $0 -A"
 	echo
-	echo_yellow "	* clean existing build, do a release build for iOS, and create archive"
+	echo_yellow "	* do a release build for iOS, and create archive"
 	echo_yellow "		$> $0 -I"
 	echo
-	echo_yellow "	* clean existing build, do a release build for Android and iOS, and create multi-platform archive"
+	echo_yellow "	* do a release build for Android and iOS, and create multi-platform archive"
 	echo_yellow "		$> $0 -M"
 	echo
-	echo_yellow "	* clean existing build, do a release build for Android and iOS, and create all archives"
+	echo_yellow "	* do a release build for Android and iOS, and create all archives"
 	echo_yellow "		$> $0 -R"
 	echo
 	echo_yellow "	* clean existing Android build, do a debug build for Android"
@@ -71,7 +71,7 @@ function display_help()
 	echo
 	echo_yellow "	* clean existing iOS build, remove godot, and rebuild all"
 	echo_yellow "		$> $0 -i -- -cgA"
-	echo_yellow "		$> $0 -i -- -cgpGHPbz"
+	echo_yellow "		$> $0 -i -- -cgpGPb"
 	echo
 	echo_yellow "	* clean existing iOS build and rebuild"
 	echo_yellow "		$> $0 -i -- -ca"
@@ -127,21 +127,25 @@ function display_warning()
 
 function run_android_build()
 {
-	local build_arguments="${1:-"-b"}"
+	if [[ $# -eq 0 ]]; then
+		set -- -b
+	fi
 
-	display_step "Running Android build script with opts: $build_arguments"
+	display_step "Running Android build script with opts: $*"
 
-	"$SCRIPT_DIR"/build_android.sh "$build_arguments"
+	"$SCRIPT_DIR"/build_android.sh "$@"
 }
 
 
 function run_ios_build()
 {
-	local build_arguments="${1:-"-b"}"
+	if [[ $# -eq 0 ]]; then
+		set -- -b
+	fi
 
-	display_step "Running iOS build script with opts: $build_arguments"
+	display_step "Running iOS build script with opts: $*"
 
-	"$SCRIPT_DIR"/build_ios.sh "$build_arguments"
+	"$SCRIPT_DIR"/build_ios.sh "$@"
 }
 
 
@@ -152,7 +156,7 @@ if [[ $# -eq 0 ]]; then
 fi
 
 
-while getopts "aAbcCdDfhiIMRtv" option; do
+while getopts ":aAbcCdDfhiIMRtv" option; do
 	case $option in
 		h)
 			display_help
@@ -201,10 +205,10 @@ while getopts "aAbcCdDfhiIMRtv" option; do
 			do_check_format=true
 			;;
 		\?)
-			display_error "Invalid option $option"
+			display_error "Invalid option: -$OPTARG"
 			echo
 			display_help
-			exit;;
+			exit 1;;
 	esac
 done
 

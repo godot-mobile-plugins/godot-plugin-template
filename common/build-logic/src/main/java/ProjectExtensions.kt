@@ -90,11 +90,11 @@ fun Project.applyBuildConfigExtras(
 ) {
     extraProperties.forEach { (name, value) ->
         extensions.extraProperties.set(name, value)
-        println("[CONFIG] Set extra property: $name = $value")
+        logger.info("Set extra property: {} = {}", name, value)
     }
     extraGradle.forEach { (label, path) ->
         val resolved = if (path.startsWith("/")) path else "./$path"
         apply(mapOf("from" to resolved))
-        println("[CONFIG] Applied extra script: $path (from BuildConfig key $label)")
+        logger.info("Applied extra script: {} (from BuildConfig key {})", path, label)
     }
 }

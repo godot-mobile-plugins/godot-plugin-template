@@ -54,7 +54,7 @@ function display_error()
 }
 
 
-while getopts "ht:z:" option; do
+while getopts ":ht:z:" option; do
 	case $option in
 		h)
 			display_help
@@ -71,11 +71,16 @@ while getopts "ht:z:" option; do
 				zip_file_path=$OPTARG
 			fi
 			;;
-		\?)
-			display_error "Error: invalid option"
+		:)
+			display_error "Error: Option -$OPTARG requires a value"
 			echo
 			display_help
-			exit;;
+			exit 1;;
+		\?)
+			display_error "Error: Invalid option: -$OPTARG"
+			echo
+			display_help
+			exit 1;;
 	esac
 done
 

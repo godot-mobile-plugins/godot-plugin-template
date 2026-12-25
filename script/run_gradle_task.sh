@@ -36,7 +36,7 @@ function display_help()
 	echo
 	echo_yellow "	* generate GDScript code, Android debug & release AARs, and create Android "
 	echo_yellow "	release archive"
-	echo_yellow "		$> $0 createArchive"
+	echo_yellow "		$> $0 createAndroidArchive"
 	echo
 }
 
@@ -84,16 +84,16 @@ function run_android_gradle_task()
 }
 
 
-while getopts "h" option; do
+while getopts ":h" option; do
 	case $option in
 		h)
 			display_help
 			exit;;
 		\?)
-			display_error "Error: invalid option"
+			display_error "Error: Invalid option: -$OPTARG"
 			echo
 			display_help
-			exit;;
+			exit 1;;
 	esac
 done
 
