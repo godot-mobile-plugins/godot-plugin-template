@@ -245,13 +245,13 @@ tasks {
         into("$outputDir/addons/GMPShared")
         include("**/*.gd", "**/*.cfg", "**/*.json")
 
-        eachFile { println("[DEBUG] Processing shared file $relativePath") }
+        eachFile { logger.info("Processing shared file {}", relativePath) }
 
         filter { line: String ->
             allTokens.entries.fold(line) { acc, (key, value) ->
                 val token = "@$key@"
                 if (acc.contains(token)) {
-                    println("\t[DEBUG] Replacing token $token with: $value")
+                    logger.info("\tReplacing token {} with: {}", token, value)
                     acc.replace(token, value)
                 } else {
                     acc
@@ -375,13 +375,13 @@ tasks {
         into("$outputDir/addons/${pluginConfig.pluginName}")
         include("**/*.gd", "**/*.cfg")
 
-        eachFile { println("[DEBUG] Processing file: $relativePath") }
+        eachFile { logger.info("Processing file {}", relativePath) }
 
         filter { line: String ->
             allTokens.entries.fold(line) { acc, (key, value) ->
                 val token = "@$key@"
                 if (acc.contains(token)) {
-                    println("\t[DEBUG] Replacing token $token with: $value")
+                    logger.info("\tReplacing token {} with: {}", token, value)
                     acc.replace(token, value)
                 } else {
                     acc
@@ -420,7 +420,7 @@ tasks {
         into("$outputDir/ios/plugins")
         include("**/*.gdip")
 
-        eachFile { println("[DEBUG] Processing file: $relativePath") }
+        eachFile { logger.info("Processing file {}", relativePath) }
 
         val tokens =
             mapOf(
@@ -433,7 +433,7 @@ tasks {
             tokens.entries.fold(line) { acc, (key, value) ->
                 val token = "@$key@"
                 if (acc.contains(token)) {
-                    println("\t[DEBUG] Replacing token $token with: $value")
+                    logger.info("\tReplacing token {} with: {}", token, value)
                     acc.replace(token, value)
                 } else {
                     acc

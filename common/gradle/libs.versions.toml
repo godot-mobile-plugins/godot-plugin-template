@@ -17,6 +17,8 @@ openrewrite = "7.35.0"
 rewrite-static-analysis = "2.37.0"
 node-plugin = "7.1.0"
 node-env = "22.0.0"
+prettier-core = "3.10.3"
+prettier-plugin-xml = "3.4.2"
 kotlinx-serialization = "1.6.3"
 
 # -- Test dependencies ---------------------------------------------------------

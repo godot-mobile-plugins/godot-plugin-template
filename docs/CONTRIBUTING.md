@@ -441,7 +441,7 @@ Plugin-specific build customizations can be configured in the following files.
 #gradle.extraGradle=extra.gradle.kts
 ```
 
-Each `extra.*` key sets a Gradle extra property on the corresponding module's project. Each `gradle.*` key applies the named Gradle script file to that module via `project.apply(from = …)`. Extra scripts are resolved relative to the repository root.
+Each `extra.*` key sets a Gradle extra property on the corresponding module's project. Each `gradle.*` key applies the named Gradle script file to that module via `project.apply(from = …)`. Paths of extra scripts are relative to the directory of the module (`common/` for `root.gradle.*`), for example `config/extra.gradle.kts`. Absolute paths also work.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> Local Configuration
 
@@ -537,7 +537,7 @@ test_os=latest
 
 The `frameworks`, `embedded_frameworks`, `flags`, and `bundle_files` values are comma-separated lists. The build system parses them into typed lists at configuration time (`IosConfig.kt`) - blank entries are ignored. Values are used as-is for token replacement in GDScript templates and passed directly to `xcodebuild`.
 
-`test_platform`, `test_destination_name`, and `test_os` configure the simulator used to run iOS unit tests - they are matched against `xcrun simctl list devices` to boot a simulator and build the `xcodebuild -destination` value (see [iOS Unit Tests](#ios-unit-tests)). Unlike the other `ios.properties` values, these are **not** exposed as GDScript tokens.
+`test_platform`, `test_destination_name`, and `test_os` configure the simulator used to run iOS unit tests - they are matched against `xcrun simctl list devices` to boot a simulator and build the `xcodebuild -destination` value (see [iOS Unit Tests](#ios-unit-tests)). With `test_os=latest`, the newest installed runtime that has the device is used. Set a version, for example `26.4` or `26`, to use that runtime instead; patch versions are ignored. Unlike the other `ios.properties` values, these are **not** exposed as GDScript tokens.
 
 GDScript templates may reference the following tokens for iOS values set in `ios.properties` and `spm_dependencies.json`:
 
@@ -991,7 +991,7 @@ Running `testiOS` triggers the following, in order:
 1. **Download prerequisites** - `downloadGodotHeaders` and `downloadGodotiOSLibrary` fetch the Godot headers and the `libgodot.ios.template_debug.arm64.simulator.a` static library into the configured Godot directory.
 2. **Validate configuration** - `validateGodotVersion` and `validateSwiftVersion` check the downloaded Godot version and the configured `swift_version`; `syncSwiftVersionToPbxproj` writes `swift_version` into `project.pbxproj`.
 3. **Resolve SPM dependencies** - `resolveSPMDependencies` resolves both the plugin and test schemes.
-4. **Boot the simulator** - `bootiOSSimulator` looks up the simulator named by `test_destination_name` in `ios/config/ios.properties` via `xcrun simctl list devices`, boots it headlessly, and waits (up to 30s) for it to finish booting.
+4. **Boot the simulator** - `bootiOSSimulator` looks up the simulator that matches `test_platform`, `test_destination_name` and `test_os` in `ios/config/ios.properties` via `xcrun simctl list devices`, boots it headlessly, and waits (up to 2 minutes) for it to finish booting.
 5. **Run the tests**, with code coverage enabled, against the booted simulator:
    ```
    xcodebuild test

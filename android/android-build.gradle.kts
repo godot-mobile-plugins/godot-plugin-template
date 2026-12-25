@@ -2,7 +2,6 @@
 // © 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
-import com.android.build.gradle.internal.api.LibraryVariantOutputImpl
 import com.github.gradle.node.npm.task.NpmTask
 import com.github.gradle.node.npm.task.NpxTask
 import org.w3c.dom.Element
@@ -183,21 +182,18 @@ dependencies {
     "rewrite"(libs.style.rewrite.static.analysis)
     implementation("godot:godot-lib:${godotConfig.godotVersion}.${godotConfig.godotReleaseType}@aar")
 
-    println("DEBUG: Runtime Dependencies")
     runtimeDependencies.forEach {
-        println("DEBUG: Adding to runtime: $it")
+        logger.info("Adding to implementation: {}", it)
         implementation(it)
     }
 
-    println("DEBUG: Test Dependencies")
     testDependencies.forEach { dependency ->
-        println("DEBUG: Adding to test: $dependency")
+        logger.info("Adding to testImplementation: {}", dependency)
         testImplementation(dependency)
     }
 
-    println("DEBUG: Test Runtime Only Dependencies")
     testRuntimeOnlyDependencies.forEach {
-        println("DEBUG: Adding to testRuntimeOnly: $it")
+        logger.info("Adding to testRuntimeOnly: {}", it)
         testRuntimeOnly(it)
     }
 
@@ -333,8 +329,28 @@ tasks {
     }
 
     register<NpmTask>("installPrettier") {
+        description = "Installs the configured versions of Prettier and its XML plugin in android/node_modules"
         group = "setup"
-        args.set(listOf("install", "--save-dev", "prettier", "@prettier/plugin-xml"))
+
+        val packages =
+            mapOf(
+                "prettier" to
+                    libs.versions.prettier.core
+                        .get(),
+                "@prettier/plugin-xml" to
+                    libs.versions.prettier.plugin.xml
+                        .get(),
+            )
+        val nodeModulesDir = file("node_modules")
+        onlyIf("the configured Prettier versions aren't installed yet") {
+            packages.any { (name, version) ->
+                val packageJson = nodeModulesDir.resolve("$name/package.json")
+                !packageJson.exists() ||
+                    (groovy.json.JsonSlurper().parse(packageJson) as Map<*, *>)["version"] != version
+            }
+        }
+
+        args.set(listOf("install", "--save-dev") + packages.map { (name, version) -> "$name@$version" })
     }
 
     register<NpxTask>("checkXmlFormat") {

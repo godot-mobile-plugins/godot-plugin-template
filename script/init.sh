@@ -192,7 +192,7 @@ rename_template() {
 	echo
 }
 
-while getopts "hn:da:g:" option; do
+while getopts ":hn:da:g:" option; do
 	case $option in
 		h)
 			display_help
@@ -209,11 +209,16 @@ while getopts "hn:da:g:" option; do
 		g)
 			github_username=$OPTARG
 			;;
-		\?)
-			display_error "Invalid option: $option"
+		:)
+			display_error "Option -$OPTARG requires a value"
 			echo
 			display_help
-			exit;;
+			exit 1;;
+		\?)
+			display_error "Invalid option: -$OPTARG"
+			echo
+			display_help
+			exit 1;;
 	esac
 done
 

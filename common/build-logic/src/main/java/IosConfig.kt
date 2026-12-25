@@ -121,8 +121,8 @@ data class IosConfig(
      */
     val testDestinationName: String,
     /**
-     * OS version constraint passed as the xcodebuild `-destination` `OS` value,
-     * e.g. `latest`.
+     * OS version of the simulator used for unit tests, e.g. `26.4`, or `latest` for
+     * the newest installed one.
      *
      * Read from the `test_os` key in `ios/config/ios.properties`.
      */

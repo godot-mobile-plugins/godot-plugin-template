@@ -51,7 +51,7 @@ function display_help()
 	echo_yellow "	* install Android plugin to demo app"
 	echo_yellow "		$> $0 -D"
 	echo
-	echo_yellow "	* clean, build, and create Android release archive"
+	echo_yellow "	* build and create Android release archive"
 	echo_yellow "		$> $0 -R"
 	echo
 	echo_yellow "	* run all Android tests and display coverage summary"
@@ -113,7 +113,7 @@ if [[ $# -eq 0 ]]; then
 fi
 
 
-while getopts "bcdDfhrRtv" option; do
+while getopts ":bcdDfhrRtv" option; do
 	case $option in
 		h)
 			display_help
@@ -146,10 +146,10 @@ while getopts "bcdDfhrRtv" option; do
 			do_check_format=true
 			;;
 		\?)
-			display_error "Invalid option $option"
+			display_error "Invalid option: -$OPTARG"
 			echo
 			display_help
-			exit;;
+			exit 1;;
 	esac
 done
 
@@ -160,7 +160,7 @@ shift $((OPTIND - 1))
 
 if [[ "$do_uninstall" == true ]]
 then
-	display_status "Installing Android plugin to demo app"
+	display_status "Uninstalling Android plugin from demo app"
 	"$SCRIPT_DIR"/run_gradle_task.sh "uninstallAndroid"
 fi
 

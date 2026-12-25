@@ -30,8 +30,6 @@ function display_help()
 	"$SCRIPT_DIR"/echocolor.sh -y "The " -Y "$0 script" -y " builds the plugin, generates library archives, and"
 	echo_yellow "creates a zip file containing all libraries and configuration."
 	echo
-	echo_yellow "If plugin version is not set with the -z option, then Godot version will be used."
-	echo
 	"$SCRIPT_DIR"/echocolor.sh -Y "Syntax:"
 	echo_yellow "	$0 [-a|A|b|B|c|d|D|f|g|G|h|p|P|r|R|s|t|v]"
 	echo
@@ -67,7 +65,7 @@ function display_help()
 	echo_yellow "	* clean existing build and rebuild plugin"
 	echo_yellow "		$> $0 -ca"
 	echo
-	echo_yellow "	* clean existing build and rebuild plugin and create release archive"
+	echo_yellow "	* build plugin and create release archive"
 	echo_yellow "		$> $0 -R"
 	echo
 }
@@ -128,7 +126,7 @@ if [[ $# -eq 0 ]]; then
 fi
 
 
-while getopts "aAbBcdDfgGhpPrRstv" option; do
+while getopts ":aAbBcdDfgGhpPrRstv" option; do
 	case $option in
 		h)
 			display_help
@@ -190,10 +188,10 @@ while getopts "aAbBcdDfgGhpPrRstv" option; do
 			do_check_format=true
 			;;
 		\?)
-			display_error "invalid option"
+			display_error "Invalid option: -$OPTARG"
 			echo
 			display_help
-			exit;;
+			exit 1;;
 	esac
 done
 
