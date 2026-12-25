@@ -571,6 +571,10 @@ If the plugin has no SPM dependencies:
 
 Dependencies declared in `spm_dependencies.json` are added to the **main plugin target** (`<pluginModuleName>_plugin`) as compile-only (`--no-link`) dependencies via `script/spm_manager.rb` - they're available for the Swift compiler to resolve imports against, but are not linked into the plugin's static library. The consuming Godot app links them independently at export time using the committed `Package.resolved`.
 
+To change a dependency's version, edit its `version` and run `./script/build_ios.sh -P`. This updates the package's version in the Xcode project, whether the new version is higher or lower, and resolves the packages again. Commit the changes to `project.pbxproj` and `Package.resolved` along with the JSON file. Package references that were set to a branch, revision or version range in Xcode are left as they are, with a warning.
+
+The Xcode project can hold only one version per package URL. If entries in `spm_dependencies.json` and `spm_test_dependencies.json` give the same URL different versions, `updateSPMDependencies` fails.
+
 #### Test-only SPM Dependencies
 
 If a package is needed only by the XCTest target (e.g. a mocking or test-assertion library), declare it in the optional `ios/config/spm_test_dependencies.json` file, using the same `url`/`version`/`products` format as `spm_dependencies.json`. Dependencies in this file are added to the `<pluginModuleName>_plugin_tests` target as normal (compile **and** link) dependencies and are never injected into the main plugin target. If the file does not exist, no test-only dependencies are added and `updateSPMDependencies` logs a warning and skips that step.
