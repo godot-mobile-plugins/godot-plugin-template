@@ -910,9 +910,11 @@ The `printTestSummary` Gradle task orchestrates three steps automatically:
 
 | Step | Gradle Task | Description |
 |------|-------------|-------------|
-| 1 | `testDebugUnitTest` | Runs all JUnit 5 tests. `ignoreFailures=true` is set so coverage always runs even if tests fail. |
+| 1 | `testDebugUnitTest` | Runs all JUnit 5 tests. When it runs as part of `printTestSummary`, `ignoreFailures=true` is set so coverage always runs even if tests fail. |
 | 2 | `createDebugUnitTestCoverageReport` | Generates the JaCoCo XML and HTML coverage report. |
 | 3 | `printTestSummary` | Prints a per-suite pass/fail table and overall coverage summary to the console, then exits non-zero if any tests failed. |
+
+Without `printTestSummary`, for example with `./gradlew :android:testDebugUnitTest` or `:android:test`, or from an IDE, `testDebugUnitTest` itself fails the build when a test fails. The coverage report and the tables aren't generated then.
 
 `printTestSummary` reads the JUnit XML results and the JaCoCo XML report itself (Android-specific). The tables and the failure check come from the shared build logic in `common/build-logic/src/main/java/TestReporting.kt`, which iOS also uses (see [Shared test reporting](#shared-test-reporting)).
 

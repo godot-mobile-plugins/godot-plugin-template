@@ -186,8 +186,9 @@ if [[ "$do_run_tests" == true ]]
 then
 	display_status "Running Android tests"
 	# printTestSummary orchestrates the full pipeline:
-	#   1. testDebugUnitTest      - runs all JUnit tests (ignoreFailures=true so
-	#                               coverage always runs even when tests fail)
+	#   1. testDebugUnitTest      - runs all JUnit tests (printTestSummary sets
+	#                               ignoreFailures=true, so coverage always runs
+	#                               even when tests fail)
 	#   2. createDebugUnitTestCoverageReport - generates the JaCoCo XML/HTML report
 	#   3. printTestSummary       - prints the per-suite pass/fail table and the
 	#                               coverage summary, then exits non-zero if any
