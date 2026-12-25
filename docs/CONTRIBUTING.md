@@ -572,7 +572,7 @@ SPM dependencies are configured in the `ios/config/spm_dependencies.json` file i
 ]
 ```
 
-If the plugin has no SPM dependencies:
+If the plugin has no SPM dependencies, remove the file or leave the list empty:
 
 ```json
 [
