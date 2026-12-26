@@ -819,6 +819,7 @@ tasks {
         src(releaseUrl)
         dest(archiveFile)
         overwrite(false)
+        tempAndMove(true)
 
         val fsOps = objects.newInstance<Injected>().fsOps
         val archiveOps = objects.newInstance<Injected>().archiveOps
@@ -878,6 +879,7 @@ tasks {
         src(godotConfig.godotIosSimulatorLibUrl)
         dest(archiveFile)
         overwrite(false)
+        tempAndMove(true)
 
         val fsOps = objects.newInstance<Injected>().fsOps
         val archiveOps = objects.newInstance<Injected>().archiveOps
