@@ -33,7 +33,7 @@ body:
       label: Steps To Reproduce
       description: Steps to reproduce the behavior.
       placeholder: |
-        1. Installed manually | Installed via AssetLib
+        1. Installed via GMP Menu | Installed manually | Installed via Asset Store | Installed via AssetLib
         2. Called method '....'
         3. Received signal '....'
         4. Noticed ADB Logcat error '...'
@@ -69,6 +69,7 @@ body:
         - macOS 15
         - macOS 26
         - macOS (other)
+        - Linux
         - Android 14
         - Android 15
         - Android 16

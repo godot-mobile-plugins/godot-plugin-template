@@ -2,8 +2,8 @@ title: '💬 '
 body:
   - type: checkboxes
     attributes:
-      label: Is there an existing issue for this?
-      description: Please search to see if an issue already exists for the bug you encountered.
+      label: Is there an existing discussion or issue for this?
+      description: Please search to see if a discussion or issue already exists for this topic.
       options:
         - label: I have searched the existing open and closed issues
           required: true
@@ -17,7 +17,7 @@ body:
     id: category
     attributes:
       label: 📂 Category
-      description: Select at least one category
+      description: Select a category
       options:
         - ❔ Question
         - 💡 Idea
