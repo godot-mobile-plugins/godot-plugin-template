@@ -402,6 +402,7 @@ tasks {
         )
         dest(destFile)
         overwrite(false)
+        tempAndMove(true)
     }
 
     register<JavaExec>("checkJavaFormat") {
@@ -437,6 +438,7 @@ tasks {
         src(godotConfig.godotAarUrl)
         dest(destFile)
         overwrite(false)
+        tempAndMove(true)
     }
 
     val kotlinSourceFiles =
