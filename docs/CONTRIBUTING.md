@@ -771,7 +771,7 @@ If using Android Studio, make sure to open the root Gradle project from the `com
 # Full clean rebuild (removes Godot headers directory first)
 ./script/build_ios.sh -cgA
 
-# Clean, build and create archive
+# Clean, build for devices and the simulator, and create archive
 ./script/build_ios.sh -cR
 
 # Debug build for simulator
@@ -808,7 +808,7 @@ If using Android Studio, make sure to open the root Gradle project from the `com
 | `-p` | Remove SPM packages and build artifacts |
 | `-P` | Add SPM packages from configuration |
 | `-r` | Resolve SPM dependencies |
-| `-R` | Create release archive |
+| `-R` | Create release archive (builds debug and release, for devices and the simulator) |
 | `-s` | Simulator build; use with `-b` for simulator debug, `-B` for simulator release |
 | `-t` | Run iOS unit tests (requires macOS and Xcode; Godot headers must be present) |
 | `-v` | Verify source code format compliance |
@@ -843,10 +843,11 @@ The iOS build process involves several steps that are orchestrated automatically
      - `buildiOSRelease` - device (arm64), release
      - `buildiOSDebugSimulator` - simulator (arm64/x86_64), debug
      - `buildiOSReleaseSimulator` - simulator (arm64/x86_64), release
-   - The `-s` flag selects simulator variants; without it, device variants are built
+   - The `-s` flag selects simulator variants; without it, device variants are built. Release archives (`-R`) always get all four variants
    - Archives are created as `.xcarchive` bundles under `ios/build/lib/`
    - After archiving, any compiled object files belonging to linked SPM dependencies are stripped from the plugin's own static library with `ar -d` (Xcode's `--no-link` only prevents Frameworks-phase linking - it still archives every compiled SPM object into the `.a` via `libtool`), so the resulting `{PluginName}.a` contains only the plugin's own object files
    - `createiOSXcframeworks` assembles one XCFramework per variant in `ios/build/framework/`. It combines the device and simulator slices that were built from the current sources, and leaves out a slice from an earlier version. For both slices, run the device build and the simulator build without changing the sources in between
+   - `createiOSArchive` and `createMultiArchive` run `checkiOSReleaseFrameworks` first. It builds all four variants, and fails if an XCFramework is missing or lacks the device or the simulator library
    - **Only the plugin's own xcframeworks** (`PluginName.debug.xcframework`, `PluginName.release.xcframework`) are copied into the plugin directory and included in release archives
    - SPM dependency xcframeworks produced in `ios/build/DerivedData/` are **not** bundled in the archive; Xcode resolves them for the exported project (see [SPM packages at export time](#spm-packages-at-export-time))
 
@@ -864,6 +865,26 @@ The iOS build process involves several steps that are orchestrated automatically
 #### SPM packages at export time
 
 When a project that uses the plugin is exported for iOS, the plugin's export script passes the URL, version and products of each package in `spm_dependencies.json` to Godot's `add_apple_embedded_platform_spm_package()`. Godot adds the packages to the exported Xcode project with exactly these versions, and Xcode resolves and links them there. The plugin's own build can use newer versions: it accepts any version from the listed one up to the next major version, and `Package.resolved` records the one it uses. That file isn't in the release archives and has no effect on the exported project.
+
+The packages must also support the iOS Simulator, on both arm64 and x86_64. Otherwise the simulator variants, and with them the release archives, can't be built.
+
+#### Running in the iOS Simulator
+
+The release archives contain the plugin for devices and for the simulator, and Xcode picks the one it needs. To run an app that uses the plugin in the simulator:
+
+1. Set the project's rendering method for mobile (`rendering/renderer/rendering_method.mobile`) to `gl_compatibility`, as in the demo app. The Mobile renderer doesn't start in the simulator with Godot 4.8.
+2. Export the project for iOS with **Export Project Only** enabled.
+3. Open the exported project in Xcode, select a simulator, and run it.
+
+Plugin versions released before the archives contained simulator builds fail in step 3 with "While building for iOS Simulator, no library for this platform was found".
+
+To run the demo app in the simulator with a local build, build both variants for devices and for the simulator before you install the plugin:
+
+```bash
+./script/build_ios.sh -bB
+./script/build_ios.sh -sbB
+./script/build_ios.sh -D
+```
 
 ---
 
@@ -1203,7 +1224,7 @@ Run the demo project on an iOS device or simulator directly from Godot editor or
 
 - export Xcode project
 - open exported project with Xcode
-- run on selected device or simulator
+- run on selected device or simulator (see [Running in the iOS Simulator](#running-in-the-ios-simulator))
 
 ---
 
@@ -1220,6 +1241,8 @@ This creates:
 - `release/PluginTemplatePlugin-Android-v*.zip`
 - `release/PluginTemplatePlugin-iOS-v*.zip`
 - `release/PluginTemplatePlugin-Multi-v*.zip` (combined)
+
+The iOS and Multi archives contain the plugin for devices and for the iOS Simulator.
 
 ### Platform-Specific Releases
 
