@@ -106,7 +106,6 @@ A Godot plugin that provides a unified GDScript interface for getting informatio
 - [Usage](#usage)
 - [Signals](#signals)
 - [Methods](#methods)
-- [Classes](#classes)
 - [Platform-Specific Notes](#platform-specific-notes)
 - [Links](#links)
 - [All Plugins](#all-plugins)
@@ -170,46 +169,35 @@ Add `PluginTemplate` node to your main scene or an autoload global scene.
 
 - use the `PluginTemplate` node's `get_plugin_template()` method to get information on all available plugin templates
 - connect `PluginTemplate` node signals
-	- `template_ready(a_template: PluginTemplateInfo)`
+	- `template_ready(a_dict: Dictionary)`
 	- ...
 
 Example usage:
 ```
-@onready var plugin_template := $PluginTemplate
+@onready var plugin_template: PluginTemplate = $PluginTemplate
 
-func _ready():
+func _ready() -> void:
 	plugin_template.template_ready.connect(_on_template_ready)
 
-	var templates: Array[PluginTemplateInfo] = plugin_template.get_plugin_template()
-	for template in templates:
-		print("Template description: %s" % [template.get_description()])
+	var templates: Array = plugin_template.get_plugin_template()
+	for template: Dictionary in templates:
+		print("Template: %s" % [template])
 
-func _on_template_ready(template: PluginTemplateInfo):
-	print("Template ready:", template.get_description())
+func _on_template_ready(a_dict: Dictionary) -> void:
+	print("Template ready: %s" % [a_dict])
 ```
 
 <a name="signals"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> Signals
 - register listeners to the following signals of the `PluginTemplate` node:
-	- `template_ready(a_template: PluginTemplateInfo)`
+	- `template_ready(a_dict: Dictionary)` - `a_dict` contains information about the template that is ready
 	- ...
 
 <a name="methods"></a>
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> Methods
-- `get_plugin_template() -> Array[PluginTemplateInfo]` - returns an array of `PluginTemplateInfo` objects
-
-<a name="classes"></a>
-
-## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> Classes
-
-### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="16"> PluginTemplateInfo
-- Encapsulates plugin template information.
-- Properties:
-	- `description`: description of the template
-	- `other`: ...
-	- ...
+- `get_plugin_template() -> Array` - returns an array with a `Dictionary` for each plugin template; the array is empty where the Android or iOS plugin isn't available, such as in a project that runs from the Godot Editor
 
 <a name="platform-specific-notes"></a>
 
@@ -236,8 +224,7 @@ func _on_template_ready(template: PluginTemplateInfo):
 
 # <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="24"> Links
 
-- [AssetLib Entry Android](https://godotengine.org/asset-library/asset/9999)
-- [AssetLib Entry iOS](https://godotengine.org/asset-library/asset/8888)
+- [Godot Asset Store page](https://store.godotengine.org/asset/cengiz/plugin-template-plugin)
 
 <br>
 
@@ -289,7 +276,7 @@ If this plugin has helped you, consider supporting its development! Every bit of
 |✨⭐| **Spread the Word** | [Star this repo](https://github.com/godot-mobile-plugins/godot-plugin-template/stargazers) to help others find it. |
 |💡✨| **Give Feedback** | [Open an issue](https://github.com/godot-mobile-plugins/godot-plugin-template/issues) or [suggest a feature](https://github.com/godot-mobile-plugins/godot-plugin-template/issues/new). |
 |🧩| **Contribute** | [Submit a PR](https://github.com/godot-mobile-plugins/godot-plugin-template?tab=contributing-ov-file) to help improve the codebase. |
-|❤️| **Buy a Coffee** | Support the maintainers on GitHub Sponsors or other platforms. |
+|❤️| **Buy a Coffee** | [Support the maintainers](https://github.com/sponsors/cengiz-pz) on GitHub Sponsors or other platforms. |
 
 <br>
 
