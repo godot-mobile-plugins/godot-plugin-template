@@ -1163,11 +1163,14 @@ addon/src/test/integration/
 │   └-- ErrorCollector.gd            # Captures engine errors so unexpected ones fail the test
 └-- tests/
     ├-- test_gmp_shared_compatibility.gd         # Plugin works with the shared scripts of older releases
+    ├-- test_plugin_template_api.gd              # Example: the plugin's own methods and signals
     ├-- test_plugin_template_loading.gd          # Addon files load without errors
-    ├-- test_plugin_template_without_native.gd   # Behavior when the mobile plugin is missing
+    ├-- test_plugin_template_without_native.gd   # The node reports that the mobile plugin is missing
     └-- editor/                                  # Suites that run in the editor
         └-- test_plugin_template_export.gd       # Export plugins return what the build produces
 ```
+
+`test_plugin_template_api.gd` belongs to the plugin. It's an example for the template's sample API: replace its tests with tests of your plugin's own methods and signals, and keep the file as it is when you sync the plugin with the template. The other suites only use the plugin's name and its generated files, so a sync can update them. The exception is a plugin whose node doesn't look up the native singleton in `_ready()` or logs another message when it's missing: it needs its own version of `test_ready_warns_about_missing_singleton()`.
 
 #### Writing new integration tests
 

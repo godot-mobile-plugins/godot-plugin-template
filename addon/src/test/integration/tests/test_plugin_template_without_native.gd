@@ -2,10 +2,13 @@
 # Copyright (c) 2026-present https://github.com/<<GitHubUsername>>
 #
 
-# Checks how the PluginTemplate node behaves when the mobile (Android/iOS) part of the plugin is
-# missing, as on a desktop build: it must report the missing singleton and fail safely. The tests
-# run on a Godot editor build, like a project run from the editor, so the missing singleton is
-# reported as a warning; exported builds report it as an error.
+# Checks that the PluginTemplate node reports when the mobile (Android/iOS) part of the plugin is
+# missing, as on a desktop build. The tests run on a Godot editor build, like a project run from the
+# editor, so the missing singleton is reported as a warning; exported builds report it as an error.
+#
+# This suite only uses the names of the node and the singleton, so a sync with the template can update
+# it. Only change it if your node doesn't look up the singleton in _ready() or logs another message.
+# Tests of the plugin's own methods and signals go into test_plugin_template_api.gd.
 extends IntegrationTest
 
 const SINGLETON_NAME: String = "PluginTemplatePlugin"
@@ -30,31 +33,4 @@ func test_native_singleton_is_not_available() -> void:
 func test_ready_warns_about_missing_singleton() -> void:
 	tree.root.add_child(_node)
 	await wait_frames()
-	expect_warning("%s singleton not found on this platform!" % SINGLETON_NAME)
-
-
-func test_get_plugin_template_returns_empty_array() -> void:
-	tree.root.add_child(_node)
-	await wait_frames()
-	expect_warning("singleton not found")
-	assert_eq(_node.get_plugin_template(), [])
-	expect_error("%s plugin not initialized" % SINGLETON_NAME)
-
-
-func test_application_resumed_retries_singleton_lookup() -> void:
-	tree.root.add_child(_node)
-	await wait_frames()
-	expect_warning("singleton not found")
-	_node.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
-	expect_warning("%s singleton not found on this platform!" % SINGLETON_NAME)
-
-
-func test_template_ready_signal_is_declared() -> void:
-	assert_true(_node.has_signal("template_ready"), "template_ready signal must exist")
-	var __args: Array = []
-	for __signal in _node.get_signal_list():
-		if __signal.name == "template_ready":
-			__args = __signal.args
-	assert_eq(__args.size(), 1, "template_ready must have one argument")
-	if __args.size() == 1:
-		assert_eq(__args[0].type, TYPE_DICTIONARY, "template_ready argument must be a Dictionary")
+	expect_warning("%s singleton not found" % SINGLETON_NAME)
