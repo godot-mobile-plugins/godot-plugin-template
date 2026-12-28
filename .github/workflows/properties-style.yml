@@ -7,11 +7,13 @@ on:
     branches:
       - main
     paths:
-      - common/config/*.properties
-      - ios/config/*.properties
+      - '**/*.properties'
       - .editorconfig
       - .github/actions/install-ec/**
       - .github/workflows/properties-style.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   properties-style:
     runs-on: ubuntu-22.04
@@ -21,4 +23,4 @@ jobs:
       - name: Install editorconfig-checker
         uses: ./.github/actions/install-ec
       - name: Validate properties formatting
-        run: editorconfig-checker common/config/*.properties ios/config/*.properties
+        run: git ls-files -z "*.properties" | xargs -0 editorconfig-checker

@@ -25,7 +25,7 @@ runs:
       shell: bash
       run: |
         # Determine OS and Architecture
-        OS_TYPE=$(echo "${{ runner.os }}" | tr '[:upper:]' '[:lower:]')
+        OS_TYPE=$(uname -s | tr '[:upper:]' '[:lower:]')
         ARCH_TYPE=$(uname -m)
 
         # Map architecture to release naming conventions

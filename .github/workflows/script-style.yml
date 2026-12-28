@@ -7,20 +7,21 @@ on:
     branches:
       - main
     paths:
-      - script/**/*.sh
+      - '**/*.sh'
       - script/**/*.rb
       - .editorconfig
       - .github/config/.rubocop.yml
       - .github/actions/install-ec/**
       - .github/workflows/script-style.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   script-style:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Install Node
-        uses: ./.github/actions/install-node
       - name: Install ShellCheck
         run: |
           SHELLCHECK_VERSION=v0.11.0
@@ -29,12 +30,11 @@ jobs:
             | tar -xJf - --strip-components=1 shellcheck-${SHELLCHECK_VERSION}/shellcheck
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Run ShellCheck
-        run: find script -name "*.sh" -print0 | xargs -0 shellcheck
+        run: git ls-files -z "*.sh" | xargs -0 shellcheck
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.2'
-          bundler-cache: true
       - name: Install RuboCop
         run: gem install rubocop -v 1.85.0
       - name: Run RuboCop
@@ -42,6 +42,4 @@ jobs:
       - name: Install editorconfig-checker
         uses: ./.github/actions/install-ec
       - name: Verify EditorConfig
-        run: |-
-          find script \( -name "*.sh" -o -name "*.rb" \) -print0 \
-            | xargs -0 editorconfig-checker
+        run: git ls-files -z "*.sh" "*.rb" | xargs -0 editorconfig-checker

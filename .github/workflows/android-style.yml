@@ -16,7 +16,11 @@ on:
       - .github/actions/install-ec/**
       - .github/actions/install-ktlint/**
       - .github/actions/install-node/**
+      - common/gradle/libs.versions.toml
       - .github/workflows/android-style.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android-style:
     runs-on: ubuntu-22.04
@@ -32,9 +36,22 @@ jobs:
         uses: ./.github/actions/install-ktlint
       - name: Run ktlint
         run: ktlint "android/src/**/*.kt" "!android/src/**/*Plugin.kt"
-      - name: Run Checkstyle
+      - name: Read tool versions
+        id: versions
         run: |
-          CHECKSTYLE_VERSION="12.3.1"
+          # The Gradle tasks use the same versions
+          for NAME in checkstyle prettier-core prettier-plugin-xml; do
+            VERSION=$(sed -n "s/^${NAME} = \"\(.*\)\"$/\1/p" common/gradle/libs.versions.toml)
+            if [ -z "$VERSION" ]; then
+              echo "::error::${NAME} is missing from common/gradle/libs.versions.toml"
+              exit 1
+            fi
+            echo "${NAME}=${VERSION}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Run Checkstyle
+        env:
+          CHECKSTYLE_VERSION: ${{ steps.versions.outputs.checkstyle }}
+        run: |
           BASE_URL="https://github.com/checkstyle/checkstyle/releases/download"
           wget "${BASE_URL}/checkstyle-${CHECKSTYLE_VERSION}/checkstyle-${CHECKSTYLE_VERSION}-all.jar" \
             -O checkstyle-all.jar
@@ -42,7 +59,10 @@ jobs:
       - name: Install Node
         uses: ./.github/actions/install-node
       - name: Install Prettier and XML plugin
-        run: npm install --save-dev prettier @prettier/plugin-xml
+        env:
+          PRETTIER_VERSION: ${{ steps.versions.outputs.prettier-core }}
+          PLUGIN_XML_VERSION: ${{ steps.versions.outputs.prettier-plugin-xml }}
+        run: npm install --save-dev "prettier@${PRETTIER_VERSION}" "@prettier/plugin-xml@${PLUGIN_XML_VERSION}"
       - name: Check XML formatting
         run: |
           npx prettier \

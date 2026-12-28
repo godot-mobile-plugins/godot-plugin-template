@@ -54,10 +54,10 @@ data class PluginConfig(
             check(file.exists()) { "Plugin properties file not found: ${file.absolutePath}" }
             val props = Properties().also { it.load(file.inputStream()) }
             return PluginConfig(
-                pluginNodeName    = props.require("pluginNodeName"),
-                pluginModuleName  = props.require("pluginModuleName"),
+                pluginNodeName = props.require("pluginNodeName"),
+                pluginModuleName = props.require("pluginModuleName"),
                 pluginPackageName = props.require("pluginPackage"),
-                pluginVersion     = props.require("pluginVersion"),
+                pluginVersion = props.require("pluginVersion"),
             )
         }
     }

@@ -290,6 +290,25 @@ These tools are needed when running `checkFormat` or `applyFormat` tasks:
 
 The build downloads Checkstyle and Prettier (with Node.js) itself.
 
+The GitHub workflows check the format with fixed versions of these tools. If a check gives a different result locally, compare your version with the one in this table:
+
+| Tool | Version | Set in |
+|------|---------|--------|
+| ktlint | 1.8.0 | `.github/actions/install-ktlint/action.yml` |
+| editorconfig-checker | 3.6.1 | `.github/actions/install-ec/action.yml` |
+| Checkstyle | 12.3.1 | `common/gradle/libs.versions.toml` (also used by the build) |
+| Prettier | 3.10.3 | `common/gradle/libs.versions.toml` (also used by the build) |
+| Prettier XML plugin | 3.4.2 | `common/gradle/libs.versions.toml` (also used by the build) |
+| gdtoolkit | 4.5.0 | `.github/workflows/gdscript-style.yml` |
+| SwiftLint | 0.65.1 | `.github/workflows/ios-style.yml` |
+| clang-format | 23.1.8 | `.github/workflows/ios-style.yml` |
+| ShellCheck | 0.11.0 | `.github/workflows/script-style.yml` |
+| RuboCop | 1.85.0 | `.github/workflows/script-style.yml` |
+| yamllint | 1.38.0 | `.github/workflows/yaml-style.yml` |
+| actionlint | 1.7.12 | `.github/workflows/yaml-style.yml` |
+
+To update a tool, change its version there and in this table.
+
 ### Verifying Prerequisites
 
 ```bash
@@ -910,7 +929,7 @@ These delegate to the following per-language Gradle sub-tasks:
 | `checkXmlFormat` | `formatXml` | XML | Prettier | android |
 | `checkObjCFormat` | `formatObjCSource` | ObjC / C++ | clang-format | ios |
 | `checkSwiftFormat` | `formatSwiftSource` | Swift | swiftlint | ios |
-| `checkKtsFormat` | `formatKtsSource` | Gradle KTS | ktlint | common |
+| `checkKtsFormat` | `formatKtsSource` | Gradle KTS, and Kotlin in `common/build-logic/` | ktlint | common |
 | `checkBashScriptFormat` | `applyBashScriptFormat` | Bash | shellcheck | common |
 | `checkRubyScriptFormat` | `applyRubyScriptFormat` | Ruby | Rubocop | common |
 | `checkYaml` | `formatYaml` | YAML | yamllint, actionlint / yamlfix | common |
@@ -1122,7 +1141,7 @@ cd common
 |------|-------------|-------------|
 | 1 | `downloadGodotEditor` | Downloads `Godot_v<version>-<releaseType>_<platform>.zip` from `godotengine/godot-builds` releases and extracts it. Skipped when the matching version is already cached. |
 | 2 | `prepareIntegrationTestProject` | Generates the addon GDScript (`generateGDScript`, `generateSharedGDScript`, `installGmpMenu`, `copyAssets`) and assembles a Godot project in `addon/build/integration-test/project/` from `addon/src/test/integration/` plus the generated `addons/` folders. The demo project is not used. |
-| 3 | `runIntegrationTests` | Runs `godot --headless --import` so global classes are registered, then runs `res://runner/IntegrationTestRunner.gd`. The runner writes one JUnit XML file per suite; the task prints them with the shared TEST RESULTS table and fails the build if any test failed or Godot exited with an error. |
+| 3 | `runIntegrationTests` | Runs `godot --headless --import` so global classes are registered, then runs `res://runner/IntegrationTestRunner.gd`. The runner writes one JUnit XML file per suite; the task prints them with the shared TEST RESULTS table and fails the build if any test failed, Godot exited with an error, or the run took more than 10 minutes. |
 
 Godot's import log is saved to `addon/build/integration-test/import.log`.
 
@@ -1278,6 +1297,8 @@ The iOS and Multi archives contain the plugin for devices and for the iOS Simula
 
 This section describes each GitHub Actions workflow in `.github/workflows/`, covering what it does, when it runs, and which tools it relies on.
 
+When you push to a pull request again, the workflows that check pull requests cancel their previous run on it. The style workflows use fixed tool versions; see [Developer Tools](#developer-tools-optional---required-for-format-checking).
+
 ---
 
 ### Add Issues to Project (`add-to-project.yml`)
@@ -1327,14 +1348,13 @@ Check that the Android plugin builds and passes its unit tests after each PR sub
 
 **What it does:**
 
-Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs the unit tests with `:android:printTestSummary`, which prints the TEST RESULTS and CODE COVERAGE tables. The JUnit XML results are uploaded as the `android-test-results` artifact even when tests fail, and the job then fails if any test failed.
+Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs the unit tests with `:android:printTestSummary`, which prints the TEST RESULTS and CODE COVERAGE tables. The JUnit XML results are uploaded as the `android-test-results` artifact even when tests fail, and the job then fails if any test failed. The job is stopped after 30 minutes.
 
 **Steps summary:**
 
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install Node | Uses the shared `.github/actions/install-node` composite action |
 | Set up JDK | Installs Temurin JDK 17 |
 | Setup Android SDK | Installs the Android SDK via `android-actions/setup-android` |
 | Make Gradle wrapper executable | `chmod +x common/gradlew` |
@@ -1358,6 +1378,7 @@ Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs t
 - `.github/actions/install-ec/**`
 - `.github/actions/install-ktlint/**`
 - `.github/actions/install-node/**`
+- `common/gradle/libs.versions.toml`
 - `.github/workflows/android-style.yml`
 
 **Runner:** `ubuntu-22.04`
@@ -1367,9 +1388,11 @@ Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs t
 Enforces code style on all Android source files. Four independent checks are run in sequence:
 
 1. **ktlint** — validates Kotlin source files against the project's ktlint rules, except files whose names end in `Plugin.kt`.
-2. **Checkstyle** — validates Java source files using the project's Checkstyle configuration at `.github/config/checkstyle.xml`. Checkstyle 12.3.1 is downloaded directly from its GitHub releases.
+2. **Checkstyle** — validates Java source files using the project's Checkstyle configuration at `.github/config/checkstyle.xml`. Checkstyle is downloaded directly from its GitHub releases.
 3. **Prettier + XML plugin** — validates Android XML resource files using Prettier with the `@prettier/plugin-xml` plugin, configured by `.github/config/prettier.xml.json`.
 4. **editorconfig-checker** — verifies that all `.java`, `.kt`, and `.xml` files comply with the repository's EditorConfig rules (final newlines, no trailing whitespace).
+
+The versions of Checkstyle, Prettier and the XML plugin come from `common/gradle/libs.versions.toml`, which the Gradle tasks use too.
 
 **Steps summary:**
 
@@ -1379,9 +1402,10 @@ Enforces code style on all Android source files. Four independent checks are run
 | Set up Java | Installs Temurin JDK 21 |
 | Install ktlint | Uses the shared `.github/actions/install-ktlint` composite action |
 | Run ktlint | Lints `android/src/**/*.kt`, except `*Plugin.kt` |
+| Read tool versions | Reads the Checkstyle, Prettier and XML plugin versions from `common/gradle/libs.versions.toml` |
 | Run Checkstyle | Downloads and runs Checkstyle against `android/src` |
 | Install Node | Uses the shared `.github/actions/install-node` composite action |
-| Install Prettier and XML plugin | Runs `npm install --save-dev prettier @prettier/plugin-xml` |
+| Install Prettier and XML plugin | Installs both with `npm install --save-dev` |
 | Check XML formatting | Runs `npx prettier --check` on `android/src/**/*.xml` |
 | Install editorconfig-checker | Uses the shared `.github/actions/install-ec` composite action |
 | Verify EditorConfig | Runs `editorconfig-checker` on all `.java`, `.kt`, and `.xml` files under `android/src` |
@@ -1400,7 +1424,7 @@ Enforces code style on all Android source files. Four independent checks are run
 
 Sends the title and body of the new issue to Google's Gemini API, together with the labels and descriptions in `.github/config/labels.yml`, and applies the labels that Gemini selects. Temporary API errors are retried, first with the primary model and then with a fallback model. If both fail, the issue stays unlabeled and the run ends with a warning.
 
-The workflow needs a `GEMINI_API_KEY` repository secret.
+The workflow needs a `GEMINI_API_KEY` repository secret. Without it, the issue stays unlabeled and the run ends with a notice.
 
 **Steps summary:**
 
@@ -1410,7 +1434,7 @@ The workflow needs a `GEMINI_API_KEY` repository secret.
 | Set up Python | Installs Python 3.x |
 | Install Dependencies | Installs `pyyaml` and `google-genai` with pip |
 | Load Labels Configuration | Reads the label names and descriptions from `.github/config/labels.yml` |
-| Analyze Issue with Gemini | Asks Gemini to choose from these labels |
+| Analyze Issue with Gemini | Asks Gemini to choose from these labels; selects none when `GEMINI_API_KEY` isn't set |
 | Apply Labels to Issue | Runs `gh issue edit --add-label`; skipped when no labels were selected |
 
 ---
@@ -1452,6 +1476,7 @@ Validates GDScript formatting across the addon and demo directories using two to
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
 - `**/*.gradle.kts`
+- `common/build-logic/**/*.kt`
 - `.editorconfig`
 - `.github/actions/install-ec/**`
 - `.github/actions/install-ktlint/**`
@@ -1461,21 +1486,20 @@ Validates GDScript formatting across the addon and demo directories using two to
 
 **What it does:**
 
-Validates formatting of all Gradle Kotlin DSL build files using two tools:
+Validates formatting of all Gradle Kotlin DSL build files and of the Kotlin files in `common/build-logic/` using two tools:
 
-1. **ktlint 1.8.0** — checks all `*.gradle.kts` files at the root of `addon/`, `android/`, and `common/`.
-2. **editorconfig-checker 3.6.1** — verifies final newlines and no trailing whitespace on the same set of files.
+1. **ktlint** — checks all `*.gradle.kts` files in the repository and the `*.kt` files in `common/build-logic/`.
+2. **editorconfig-checker** — verifies final newlines and no trailing whitespace on the same set of files.
 
 **Steps summary:**
 
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install Node | Uses the shared `.github/actions/install-node` composite action |
 | Set up JDK | Installs Temurin JDK 17 |
-| Install ktlint | Uses the shared `.github/actions/install-ktlint` composite action with version `1.8.0` |
-| Run ktlint | Runs `ktlint` on all `*.gradle.kts` files in `addon/`, `android/`, and `common/` |
-| Install editorconfig-checker | Uses the shared `.github/actions/install-ec` composite action with version `3.6.1` |
+| Install ktlint | Uses the shared `.github/actions/install-ktlint` composite action |
+| Run ktlint | Runs `ktlint` on all `*.gradle.kts` files and on `common/build-logic/**/*.kt` |
+| Install editorconfig-checker | Uses the shared `.github/actions/install-ec` composite action |
 | Verify EditorConfig | Runs `editorconfig-checker` on the same set of files |
 
 ---
@@ -1498,7 +1522,7 @@ Run the headless Godot integration tests for the plugin's GDScript side after ea
 
 **What it does:**
 
-Runs `./gradlew :addon:runIntegrationTests` from `common/`, which downloads the Godot editor for the configured Godot version, runs the tests headless and prints the TEST RESULTS table. The JUnit XML results are uploaded as the `integration-test-results` artifact even when tests fail, and the job then fails if any test failed. The step is skipped (and the job passes) when `integrationTests.enabled` is not `true`.
+Runs `./gradlew :addon:runIntegrationTests` from `common/`, which downloads the Godot editor for the configured Godot version, runs the tests headless and prints the TEST RESULTS table. The JUnit XML results are uploaded as the `integration-test-results` artifact even when tests fail, and the job then fails if any test failed. A run of the tests is stopped after 10 minutes, for example when a test never finishes, and the job after 20 minutes. The step is skipped (and the job passes) when `integrationTests.enabled` is not `true`.
 
 **Steps summary:**
 
@@ -1540,8 +1564,6 @@ Builds a debug iOS xcframework with the `buildiOSDebug` Gradle task, then runs t
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install Node | Uses the shared `.github/actions/install-node` composite action |
-| Read iOS config | Reads `test_destination_name` from `ios/config/ios.properties` |
 | Set up JDK | Installs Temurin JDK 17 |
 | Make Gradle wrapper executable | `chmod +x common/gradlew` |
 | Build iOS debug | Runs `./gradlew buildiOSDebug` from `common/` |
@@ -1562,6 +1584,7 @@ Builds a debug iOS xcframework with the `buildiOSDebug` Gradle task, then runs t
 - `.editorconfig`
 - `.github/config/.clang-format`
 - `.github/config/.swiftlint.yml`
+- `.github/actions/install-ec/**`
 - `.github/workflows/ios-style.yml`
 
 **Runner:** `macos-latest`
@@ -1572,18 +1595,18 @@ Validates code style on all iOS source files. Three independent checks are run:
 
 1. **SwiftLint** — lints Swift files under `ios/src/` using the configuration at `.github/config/.swiftlint.yml`. Output is formatted for GitHub Actions annotations.
 2. **clang-format** — performs a dry-run check (`--dry-run --Werror`) on all Objective-C and Objective-C++ files (`.m`, `.mm`, `.h`) using the style rules in `.github/config/.clang-format`.
-3. **editorconfig-checker** — verifies final newlines and no trailing whitespace on all `.m`, `.mm`, `.h`, and `.swift` files (installed via Homebrew).
+3. **editorconfig-checker** — verifies final newlines and no trailing whitespace on all `.m`, `.mm`, `.h`, and `.swift` files.
 
 **Steps summary:**
 
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install SwiftLint | Runs `brew install swiftlint` |
-| Install clang-format | Runs `brew install clang-format` |
+| Install SwiftLint | Downloads the SwiftLint binary and adds it to `$GITHUB_PATH` |
+| Install clang-format | Installs `clang-format` with pip in a Python venv and adds it to `$GITHUB_PATH` |
 | Run SwiftLint | Runs `swiftlint lint` on all `*.swift` files under `ios/src` |
 | Run clang-format check | Runs `clang-format --dry-run --Werror` on all `.m`, `.mm`, `.h` files under `ios/src` |
-| Install editorconfig-checker | Runs `brew install editorconfig-checker` |
+| Install editorconfig-checker | Uses the shared `.github/actions/install-ec` composite action |
 | Verify EditorConfig | Runs `editorconfig-checker` on all iOS source files |
 
 ---
@@ -1615,8 +1638,7 @@ Makes the repository's labels match `.github/config/labels.yml` using [EndBug/la
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
-- `common/config/*.properties`
-- `ios/config/*.properties`
+- `**/*.properties`
 - `.editorconfig`
 - `.github/actions/install-ec/**`
 - `.github/workflows/properties-style.yml`
@@ -1625,7 +1647,7 @@ Makes the repository's labels match `.github/config/labels.yml` using [EndBug/la
 
 **What it does:**
 
-Validates that all `.properties` configuration files comply with the repository's EditorConfig rules (final newlines and no trailing whitespace) using **editorconfig-checker**.
+Validates that all `.properties` files in the repository comply with the repository's EditorConfig rules (final newlines and no trailing whitespace) using **editorconfig-checker**.
 
 **Steps summary:**
 
@@ -1633,7 +1655,7 @@ Validates that all `.properties` configuration files comply with the repository'
 |------|-------------|
 | Checkout | Checks out the repository |
 | Install editorconfig-checker | Uses the shared `.github/actions/install-ec` composite action |
-| Validate properties formatting | Runs `editorconfig-checker` on `common/config/*.properties` and `ios/config/*.properties` |
+| Validate properties formatting | Runs `editorconfig-checker` on all `*.properties` files |
 
 ---
 
@@ -1650,7 +1672,7 @@ Validates that all `.properties` configuration files comply with the repository'
 
 **What it does:**
 
-Builds the release archives of the plugin and creates a draft GitHub release for them. The run fails if the version isn't the same as `pluginVersion` in `common/config/plugin.properties`. The job is skipped in template repositories, such as this one, and runs in the plugins created from them.
+Builds the release archives of the plugin and creates a draft GitHub release for them. The job is stopped after 90 minutes. The run fails if the version isn't the same as `pluginVersion` in `common/config/plugin.properties`. The job is skipped in template repositories, such as this one, and runs in the plugins created from them.
 
 The draft release has the tag `v<version>`, the three archives and `gmp-release.json`, which tells the [GMP Menu](#gmp-menu) catalog which Godot version and platforms the release supports. Its notes list the closed issues of the milestone. GitHub creates the tag when you publish the draft, on the commit that the archives were built from.
 
@@ -1663,7 +1685,6 @@ If workflow files on `main` changed after the commit that is being released, Git
 | Checkout | Checks out the repository with its full history |
 | Read plugin config | Reads the plugin name and version and the Godot version from `common/config/` |
 | Validate plugin version matches milestone or input | Fails if `pluginVersion` is a different version |
-| Install Node | Uses the shared `.github/actions/install-node` composite action |
 | Set up JDK | Installs Temurin JDK 17 |
 | Grant execute permission for Gradle wrapper | `chmod +x common/gradlew` |
 | Setup Android SDK | Installs the Android SDK via `android-actions/setup-android` |
@@ -1678,7 +1699,7 @@ If workflow files on `main` changed after the commit that is being released, Git
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
 
-- `script/**/*.sh`
+- `**/*.sh`
 - `script/**/*.rb`
 - `.editorconfig`
 - `.github/config/.rubocop.yml`
@@ -1689,10 +1710,10 @@ If workflow files on `main` changed after the commit that is being released, Git
 
 **What it does:**
 
-Validates coding style for all shell and Ruby scripts under `script/`. Three tools are run in sequence:
+Validates coding style for all shell scripts in the repository and the Ruby scripts under `script/`. Three tools are run in sequence:
 
-1. **ShellCheck** (v0.11.0) — static analysis for shell scripts (`*.sh`). Downloaded as a pre-built binary.
-2. **RuboCop** (1.85.0) — lints Ruby scripts using the configuration at `.github/config/.rubocop.yml`.
+1. **ShellCheck** — static analysis for shell scripts (`*.sh`). Downloaded as a pre-built binary.
+2. **RuboCop** — lints Ruby scripts using the configuration at `.github/config/.rubocop.yml`.
 3. **editorconfig-checker** — verifies final newlines and no trailing whitespace on all `.sh` and `.rb` files.
 
 **Steps summary:**
@@ -1700,14 +1721,13 @@ Validates coding style for all shell and Ruby scripts under `script/`. Three too
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install Node | Uses the shared `.github/actions/install-node` composite action |
 | Install ShellCheck | Downloads the ShellCheck binary and adds it to `$GITHUB_PATH` |
-| Run ShellCheck | Runs `shellcheck` on all `*.sh` files under `script/` |
-| Set up Ruby | Installs Ruby 3.2 via `ruby/setup-ruby` with bundler cache |
-| Install RuboCop | Runs `gem install rubocop -v 1.85.0` |
+| Run ShellCheck | Runs `shellcheck` on all `*.sh` files |
+| Set up Ruby | Installs Ruby 3.2 via `ruby/setup-ruby` |
+| Install RuboCop | Installs `rubocop` with `gem install` |
 | Run RuboCop | Runs `rubocop --config .github/config/.rubocop.yml script` |
 | Install editorconfig-checker | Uses the shared `.github/actions/install-ec` composite action |
-| Verify EditorConfig | Runs `editorconfig-checker` on all `.sh` and `.rb` files under `script/` |
+| Verify EditorConfig | Runs `editorconfig-checker` on all `.sh` and `.rb` files |
 
 ---
 
@@ -1732,7 +1752,7 @@ Checks the YAML files under `.github/`, including the workflows, composite actio
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install Linting Tools | Installs `yamllint` with apt and downloads the latest `actionlint` |
+| Install Linting Tools | Installs `yamllint` with pip in a Python venv, downloads `actionlint` and adds both to `$GITHUB_PATH` |
 | Check YAML Style (yamllint) | Runs `yamllint .github/ --config-file .github/config/.yamllint.yml` |
 | Validate Actions Syntax (actionlint) | Runs `actionlint` from the repository root |
 
@@ -1740,13 +1760,13 @@ Checks the YAML files under `.github/`, including the workflows, composite actio
 
 ### Shared Composite Actions
 
-Several workflows reference local composite actions under `.github/actions/` rather than repeating installation steps inline. The following shared actions are used across multiple workflows:
+Several workflows reference local composite actions under `.github/actions/` rather than repeating installation steps inline:
 
 | Action | Used by |
 |--------|---------|
-| `install-node` | `android-ci`, `android-style`, `gradle-kts-style`, `ios-ci`, `release-on-milestone`, `script-style` |
+| `install-node` | `android-style` |
 | `install-ktlint` | `android-style`, `gradle-kts-style` |
-| `install-ec` | `android-style`, `gdscript-style`, `gradle-kts-style`, `properties-style`, `script-style` |
+| `install-ec` | `android-style`, `gdscript-style`, `gradle-kts-style`, `ios-style`, `properties-style`, `script-style` |
 
 `install-node` installs Node.js 24. When the workflows run locally with [act](https://github.com/nektos/act), it downloads Node.js directly instead of using `actions/setup-node`.
 

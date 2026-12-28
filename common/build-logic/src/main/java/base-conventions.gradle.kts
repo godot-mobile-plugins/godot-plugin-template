@@ -40,10 +40,10 @@ val buildConfig = BuildConfig.load(rootProject.rootDir)
 
 val repoRoot = rootProject.rootDir.parentFile
 
-project.extra["pluginDir"]         = "${rootProject.rootDir}/build/plugin"
+project.extra["pluginDir"] = "${rootProject.rootDir}/build/plugin"
 project.extra["repositoryRootDir"] = "$repoRoot"
-project.extra["archiveDir"]        = "$repoRoot/release"
-project.extra["demoDir"]           = "$repoRoot/demo"
+project.extra["archiveDir"] = "$repoRoot/release"
+project.extra["demoDir"] = "$repoRoot/demo"
 
 // -- Addon source / output layout ----------------------------------------------
 //
@@ -52,9 +52,9 @@ project.extra["demoDir"]           = "$repoRoot/demo"
 // Setting these for every project is harmless - android and ios tasks never
 // read templateDir or outputDir.
 
-project.extra["templateDir"]       = "$projectDir/src/main"
+project.extra["templateDir"] = "$projectDir/src/main"
 project.extra["sharedTemplateDir"] = "$projectDir/src/shared"
-project.extra["outputDir"]         = "$projectDir/build/output"
+project.extra["outputDir"] = "$projectDir/build/output"
 
 // -- Per-module user-defined extras -------------------------------------------
 //
@@ -62,15 +62,19 @@ project.extra["outputDir"]         = "$projectDir/build/output"
 // The root project receives rootExtraProperties / rootExtraGradle.
 
 when (project.path) {
-    ":" ->
+    ":" -> {
         applyBuildConfigExtras(buildConfig.rootExtraProperties, buildConfig.rootExtraGradle)
+    }
 
-    ":addon" ->
+    ":addon" -> {
         applyBuildConfigExtras(buildConfig.addonExtraProperties, buildConfig.addonExtraGradle)
+    }
 
-    ":android" ->
+    ":android" -> {
         applyBuildConfigExtras(buildConfig.androidExtraProperties, buildConfig.androidExtraGradle)
+    }
 
-    ":ios" ->
+    ":ios" -> {
         applyBuildConfigExtras(buildConfig.iosExtraProperties, buildConfig.iosExtraGradle)
+    }
 }

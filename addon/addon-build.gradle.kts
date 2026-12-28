@@ -587,6 +587,9 @@ tasks {
 
         dependsOn("downloadGodotEditor", "prepareIntegrationTestProject")
 
+        // Stops Godot when a test never finishes. The tests normally take a few seconds.
+        timeout = java.time.Duration.ofMinutes(10)
+
         val execOps = objects.newInstance<Injected>().execOps
         val logDir = layout.buildDirectory.dir("integration-test")
 

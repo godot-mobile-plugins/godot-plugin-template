@@ -12,10 +12,14 @@ on:
       - addon/src/**
       - addon/**/*.gradle.kts
       - .github/workflows/integration-ci.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   integration-tests:
     name: Headless Godot Integration Tests
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       # -- Checkout ------------------------------------------------------------
       - name: Checkout

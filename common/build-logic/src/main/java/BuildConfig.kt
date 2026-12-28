@@ -84,25 +84,25 @@ data class BuildConfig(
          * @param gradleRootDir `rootProject.rootDir` - the `gradle/` directory.
          */
         fun load(gradleRootDir: File): BuildConfig {
-            val repoRoot     = gradleRootDir.parentFile
-            val buildProps   = loadPropsFile(gradleRootDir.resolve("config/build.properties"))
-            val addonProps   = loadPropsFile(repoRoot.resolve("addon/config/addon-build.properties"))
+            val repoRoot = gradleRootDir.parentFile
+            val buildProps = loadPropsFile(gradleRootDir.resolve("config/build.properties"))
+            val addonProps = loadPropsFile(repoRoot.resolve("addon/config/addon-build.properties"))
             val androidProps = loadPropsFile(repoRoot.resolve("android/config/android-build.properties"))
-            val iosProps     = loadPropsFile(repoRoot.resolve("ios/config/ios-build.properties"))
+            val iosProps = loadPropsFile(repoRoot.resolve("ios/config/ios-build.properties"))
 
             return BuildConfig(
-                gradleProjectName      = buildProps.require("gradleProjectName"),
-                rootExtraProperties    = buildProps.extractPrefixed("root.extra."),
-                rootExtraGradle        = buildProps.extractPrefixed("root.gradle."),
+                gradleProjectName = buildProps.require("gradleProjectName"),
+                rootExtraProperties = buildProps.extractPrefixed("root.extra."),
+                rootExtraGradle = buildProps.extractPrefixed("root.gradle."),
                 integrationTestsEnabled =
                     buildProps.getProperty("integrationTests.enabled")?.trim()?.toBoolean() ?: false,
-                gmpMenuVersion         = buildProps.getProperty("gmpMenuVersion")?.trim()?.ifEmpty { null },
-                addonExtraProperties   = addonProps.extractPrefixed("extra."),
-                addonExtraGradle       = addonProps.extractPrefixed("gradle."),
+                gmpMenuVersion = buildProps.getProperty("gmpMenuVersion")?.trim()?.ifEmpty { null },
+                addonExtraProperties = addonProps.extractPrefixed("extra."),
+                addonExtraGradle = addonProps.extractPrefixed("gradle."),
                 androidExtraProperties = androidProps.extractPrefixed("extra."),
-                androidExtraGradle     = androidProps.extractPrefixed("gradle."),
-                iosExtraProperties     = iosProps.extractPrefixed("extra."),
-                iosExtraGradle         = iosProps.extractPrefixed("gradle."),
+                androidExtraGradle = androidProps.extractPrefixed("gradle."),
+                iosExtraProperties = iosProps.extractPrefixed("extra."),
+                iosExtraGradle = iosProps.extractPrefixed("gradle."),
             )
         }
 

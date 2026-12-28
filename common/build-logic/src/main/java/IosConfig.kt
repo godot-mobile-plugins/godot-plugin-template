@@ -2,10 +2,10 @@
 // © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Properties
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.decodeFromString
 
 /**
  * Immutable value object holding every setting from `ios/config/ios.properties`
@@ -158,16 +158,16 @@ data class IosConfig(
                 }
 
             return IosConfig(
-                platformVersion     = props.require("platform_version"),
-                swiftVersion        = props.getProperty("swift_version")?.trim() ?: "",
-                frameworks          = props.splitList("frameworks"),
-                embeddedFrameworks  = props.splitList("embedded_frameworks"),
-                linkerFlags         = props.splitList("flags"),
-                bundleFiles         = props.splitList("bundle_files"),
-                spmDependencies     = spmDependencies,
-                testPlatform        = props.require("test_platform"),
+                platformVersion = props.require("platform_version"),
+                swiftVersion = props.getProperty("swift_version")?.trim() ?: "",
+                frameworks = props.splitList("frameworks"),
+                embeddedFrameworks = props.splitList("embedded_frameworks"),
+                linkerFlags = props.splitList("flags"),
+                bundleFiles = props.splitList("bundle_files"),
+                spmDependencies = spmDependencies,
+                testPlatform = props.require("test_platform"),
                 testDestinationName = props.require("test_destination_name"),
-                testOs              = props.require("test_os"),
+                testOs = props.require("test_os"),
             )
         }
     }
