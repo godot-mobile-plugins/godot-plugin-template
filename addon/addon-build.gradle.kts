@@ -5,6 +5,7 @@
 import groovy.json.JsonOutput
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
+import java.io.FileOutputStream
 import javax.inject.Inject
 
 plugins {
@@ -633,18 +634,30 @@ tasks {
 
             // 1. Import the project so global classes (class_name) and resources are registered
             val importLog = logDir.get().file("import.log").asFile
-            val importResult =
-                importLog.outputStream().use { log ->
-                    execOps.exec {
-                        commandLine(godot.absolutePath, "--headless", "--path", projectPath, "--import")
-                        standardOutput = log
-                        errorOutput = log
-                        isIgnoreExitValue = true
-                    }
+            delete(importLog)
+
+            fun importProject(): Int =
+                // Gradle closes the stream after each run
+                FileOutputStream(importLog, true).use { log ->
+                    execOps
+                        .exec {
+                            commandLine(godot.absolutePath, "--headless", "--path", projectPath, "--import")
+                            standardOutput = log
+                            errorOutput = log
+                            isIgnoreExitValue = true
+                        }.exitValue
                 }
-            if (importResult.exitValue != 0) {
+
+            var importExitCode = importProject()
+            if (importExitCode != 0) {
+                // Godot 4.8 sometimes crashes when it closes after the import. Fixed in Godot 4.9 by
+                // https://github.com/godotengine/godot/pull/126531
+                logger.warn("Godot project import failed (exit code {}). Trying once more.", importExitCode)
+                importExitCode = importProject()
+            }
+            if (importExitCode != 0) {
                 throw GradleException(
-                    "Godot project import failed (exit code ${importResult.exitValue}). See ${importLog.absolutePath}",
+                    "Godot project import failed twice (exit code $importExitCode). See ${importLog.absolutePath}",
                 )
             }
 
