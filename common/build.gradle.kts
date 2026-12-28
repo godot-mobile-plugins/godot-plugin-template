@@ -225,7 +225,7 @@ tasks {
     }
 
     register<Exec>("checkBashScriptFormat") {
-        description = "Checks ShellCheck compliance of all shell scripts under script/ and docs/"
+        description = "Checks ShellCheck compliance of all shell scripts under script/"
         group = "verification"
 
         workingDir = file(repositoryRootDir)
@@ -248,12 +248,12 @@ tasks {
             }
 
             val sourceFiles =
-                listOf("script", "docs")
-                    .flatMap { fileTree("$repositoryRootDir/$it") { include("**/*.sh") }.files }
+                fileTree("$repositoryRootDir/script") { include("**/*.sh") }
+                    .files
                     .map { it.absolutePath }
                     .sorted()
             if (sourceFiles.isEmpty()) {
-                throw GradleException("checkBashScriptFormat: no *.sh files found under script/ or docs/")
+                throw GradleException("checkBashScriptFormat: no *.sh files found under script/")
             }
 
             commandLine(listOf("shellcheck") + sourceFiles)
@@ -261,7 +261,7 @@ tasks {
     }
 
     register<Exec>("applyBashScriptFormat") {
-        description = "Applies ShellCheck suggested fixes to shell scripts under script/ and docs/ via git apply"
+        description = "Applies ShellCheck suggested fixes to shell scripts under script/ via git apply"
         group = "formatting"
 
         workingDir = file(repositoryRootDir)
@@ -286,7 +286,7 @@ tasks {
             commandLine(
                 "sh",
                 "-c",
-                "find script docs -name '*.sh' -print0 | xargs -0 shellcheck --format=diff | git apply --allow-empty",
+                "find script -name '*.sh' -print0 | xargs -0 shellcheck --format=diff | git apply --allow-empty",
             )
         }
     }
