@@ -248,12 +248,15 @@ fun buildTimestamp(): String = LocalDateTime.now().format(DateTimeFormatter.ofPa
 /** File in each xcarchive with the [iosSourceFingerprint] of the sources it was built from. */
 val sourceFingerprintFile = "source-fingerprint.txt"
 
+/** The shared configuration, without the paths on this machine, which don't change what is built. */
+val commonConfigFiles = fileTree("$rootDir/config") { exclude("local.properties") }
+
 /** The files that determine what is in the plugin's iOS library. All are inputs of the build tasks. */
 val iosLibrarySources =
     files(
         fileTree("$projectDir/src") { exclude("test/**") },
         fileTree("$projectDir/config"),
-        fileTree("$rootDir/config"),
+        commonConfigFiles,
     )
 
 /** Returns a hash of the paths and content of [iosLibrarySources]. */
@@ -400,7 +403,7 @@ fun TaskContainerScope.registerIosBuildTask(
         inputs.files(project(":addon").tasks.named("generateiOSConfig").map { it.outputs.files })
         inputs.files(project(":addon").tasks.named("copyAssets").map { it.outputs.files })
         inputs.dir("$projectDir/src")
-        inputs.files(fileTree("$rootDir/config"))
+        inputs.files(commonConfigFiles)
         inputs.files(fileTree("$projectDir/config"))
         // Track swift_version and platform_version as build inputs - if either changes the task re-runs
         inputs.property("swiftVersion", iosConfig.swiftVersion)

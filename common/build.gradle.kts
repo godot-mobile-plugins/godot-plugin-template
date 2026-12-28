@@ -161,7 +161,7 @@ tasks {
                 .joinToString(" ") { "-not -path \"*/$it/*\"" }
 
         // The iOS build downloads Godot's headers into the repository, unless godot.dir in
-        // local.properties points elsewhere. They don't follow this project's .editorconfig.
+        // config/local.properties points elsewhere. They don't follow this project's .editorconfig.
         val godotDir: String by gradle.extra
         val godotDirectory = project(":ios").file(godotDir)
         val excludeGodotDir =
