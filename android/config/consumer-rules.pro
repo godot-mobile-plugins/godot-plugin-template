@@ -10,9 +10,6 @@
 # anything this plugin reaches through reflection, JNI, or serialization beyond @UsedByGodot.
 #
 
-# Keep the plugin's own public API and its signal registration intact under obfuscation.
--keep class * extends org.godotengine.godot.plugin.GodotPlugin { *; }
-
 # Keep @UsedByGodot members in any class, not only in GodotPlugin subclasses, so helper
 # classes exposed to GDScript keep their names and signatures.
 -keepattributes *Annotation*

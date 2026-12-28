@@ -3,7 +3,6 @@
 //
 
 import java.io.File
-import java.util.Properties
 
 /**
  * Immutable value object holding every setting from `common/config/plugin.properties`.
@@ -56,19 +55,13 @@ data class PluginConfig(
          * (i.e. `rootProject.rootDir`).
          */
         fun load(gradleRootDir: File): PluginConfig {
-            val file = gradleRootDir.resolve("config/plugin.properties")
-            check(file.exists()) { "Plugin properties file not found: ${file.absolutePath}" }
-            val props = Properties().also { it.load(file.inputStream()) }
+            val props = loadProperties(gradleRootDir.resolve("config/plugin.properties"))
             return PluginConfig(
-                pluginNodeName = props.require("pluginNodeName"),
-                pluginModuleName = props.require("pluginModuleName"),
-                pluginPackageName = props.require("pluginPackage"),
-                pluginVersion = props.require("pluginVersion"),
+                pluginNodeName = props.require("pluginNodeName", "plugin.properties"),
+                pluginModuleName = props.require("pluginModuleName", "plugin.properties"),
+                pluginPackageName = props.require("pluginPackage", "plugin.properties"),
+                pluginVersion = props.require("pluginVersion", "plugin.properties"),
             )
         }
     }
 }
-
-private fun Properties.require(key: String): String =
-    getProperty(key)?.trim()
-        ?: error("Required key '$key' is missing from plugin.properties.")
