@@ -12,23 +12,29 @@ pluginManagement {
     }
 }
 
-val localProperties =
+/** Loads the properties file at [path], relative to this directory. Returns no properties if it doesn't exist. */
+fun loadProperties(path: String) =
     java.util.Properties().also { props ->
         rootDir
-            .resolve("local.properties")
+            .resolve(path)
             .takeIf { it.exists() }
             ?.inputStream()
             ?.use { props.load(it) }
     }
 
-val buildProperties =
-    java.util.Properties().also { props ->
-        rootDir
-            .resolve("config/build.properties")
-            .takeIf { it.exists() }
-            ?.inputStream()
-            ?.use { props.load(it) }
-    }
+val buildProperties = loadProperties("config/build.properties")
+
+// Paths on this machine. common/local.properties is the earlier location: it still works, but
+// config/local.properties takes precedence for the properties that both files set.
+val configLocalProperties = loadProperties("config/local.properties")
+val localProperties = loadProperties("local.properties").apply { putAll(configLocalProperties) }
+
+if (configLocalProperties.containsKey("sdk.dir")) {
+    logger.warn(
+        "WARNING: sdk.dir in common/config/local.properties has no effect, because the Android Gradle plugin " +
+            "doesn't read that file. Set it in common/local.properties, or set ANDROID_HOME.",
+    )
+}
 
 gradle.extra["libDir"] = localProperties.getProperty("lib.dir")
     ?: "$rootDir/../android/libs"

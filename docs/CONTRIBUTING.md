@@ -75,7 +75,7 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   │                                        # common/config/build.properties) for the plugin goes here
 │   │
 │   ├-- gradle.properties                    # Gradle properties
-│   ├-- local.properties                     # Local machine config (gitignored)
+│   ├-- local.properties                     # Android SDK location (gitignored; not needed with ANDROID_HOME)
 │   ├-- settings.gradle.kts                  # Gradle settings
 │   ├-- build/
 │   │   ├-- archive/                         # Generated archives
@@ -100,6 +100,7 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   ├-- config/
 │   │   ├-- build.properties                 # Build-related property configuration & customization
 │   │   ├-- godot.properties                 # Godot version configuration
+│   │   ├-- local.properties                 # Optional: directories on this machine (gitignored)
 │   │   └-- plugin.properties                # Plugin configuration
 │   │
 │   └-- gradle/                              # Gradle wrapper and version catalogs
@@ -252,7 +253,7 @@ android-sdk/
 └-- tools/
 ```
 
-- Create `local.properties` file inside `./common` directory that locates the Android SDK installation directory
+- Set the `ANDROID_HOME` environment variable to the Android SDK installation directory, or create a `local.properties` file inside the `./common` directory that locates it
 
 Sample `local.properties` on Windows:
 ```properties
@@ -264,10 +265,7 @@ Sample `local.properties` on Unix-like command-line:
 sdk.dir=/usr/lib/android-sdk
 ```
 
-Optionally, set `godot.dir` to keep the Godot headers at a custom location instead of the default `ios/godot/`:
-```properties
-godot.dir=/path/to/your/shared/godot
-```
+The other machine-specific paths are optional and belong in `common/config/local.properties`. See [Local Configuration](#-local-configuration).
 
 ### iOS Development (macOS only)
 - **Xcode** - Latest stable version recommended
@@ -455,9 +453,20 @@ Each `extra.*` key sets a Gradle extra property on the corresponding module's pr
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> Local Configuration
 
-Create `common/local.properties` to configure machine-specific paths. This file is gitignored and must be created locally.
+Machine-specific paths go into two files. Both are gitignored and must be created locally:
+
+| File | Properties | Read by |
+|------|------------|---------|
+| `common/local.properties` | `sdk.dir` | Android Gradle plugin and Android Studio |
+| `common/config/local.properties` | `godot.dir`, `lib.dir`, `godot.editor.dir`, `gmp.menu.dir` | This project's build |
+
+The Android Gradle plugin only looks for `sdk.dir` in `common/local.properties`, so the build prints a warning if it's in `common/config/local.properties`.
+
+The properties of the second file also work in `common/local.properties`, where earlier versions of the template kept them. If both files set the same property, `common/config/local.properties` takes precedence.
 
 #### Android SDK Location
+
+Set `sdk.dir` in `common/local.properties`. If the `ANDROID_HOME` environment variable points to the SDK, you don't need this file.
 
 ```properties
 # Windows
@@ -472,7 +481,7 @@ sdk.dir=/usr/lib/android-sdk
 
 #### Godot Directory (iOS - optional)
 
-By default, the iOS build downloads the Godot headers into `ios/godot/` inside the project. If you want to keep them elsewhere on your machine (e.g. to share it across multiple plugin projects), set `godot.dir` in `local.properties`:
+By default, the iOS build downloads the Godot headers into `ios/godot/` inside the project. If you want to keep them elsewhere on your machine (e.g. to share it across multiple plugin projects), set `godot.dir` in `common/config/local.properties`:
 
 ```properties
 # Use a shared Godot headers directory outside the project
@@ -483,7 +492,7 @@ When `godot.dir` is not set, the build uses the `ios/godot/` directory. The path
 
 #### Godot Android Library (AAR - optional)
 
-By default, the Godot Android AAR libary file is expected to be placed inside `android/libs/` directory inside the project. If you want to use a location elsewhere on your machine (e.g. to share it across multiple plugin projects), set `lib.dir` in `local.properties`:
+By default, the Godot Android AAR libary file is expected to be placed inside `android/libs/` directory inside the project. If you want to use a location elsewhere on your machine (e.g. to share it across multiple plugin projects), set `lib.dir` in `common/config/local.properties`:
 
 ```properties
 # Use a shared Godot AAR library directory outside the project
@@ -494,7 +503,7 @@ When `lib.dir` is not set, the build uses the `android/libs/` directory. The pat
 
 #### Godot Editor Directory (integration tests - optional)
 
-The integration tests download the Godot editor for the version in `common/config/godot.properties` into `addon/godot-editor/`. To keep one cached copy for several plugin projects, set `godot.editor.dir` in `local.properties`:
+The integration tests download the Godot editor for the version in `common/config/godot.properties` into `addon/godot-editor/`. To keep one cached copy for several plugin projects, set `godot.editor.dir` in `common/config/local.properties`:
 
 ```properties
 # Cache the Godot editor used by the integration tests outside the project
@@ -505,7 +514,7 @@ The editor is stored in a `<version>-<releaseType>/<platform>/` subdirectory, so
 
 #### GMP Menu Directory (optional)
 
-The GMP Menu release archives are cached in `addon/gmp-menu/`. To share them across plugin projects, set `gmp.menu.dir` in `local.properties`:
+The GMP Menu release archives are cached in `addon/gmp-menu/`. To share them across plugin projects, set `gmp.menu.dir` in `common/config/local.properties`:
 
 ```properties
 # Cache the GMP Menu release archives outside the project
@@ -811,7 +820,7 @@ The iOS build process involves several steps that are orchestrated automatically
 1. **Download Godot Headers** (if needed):
    - Downloads a pre-built Godot headers archive from the [godot-ios-builds releases](https://github.com/godot-mobile-plugins/godot-ios-builds/releases)
    - Version is determined by `godotVersion` and `godotReleaseType` in `godot.properties`
-   - Extracted to `ios/godot/` by default, or to the path set by `godot.dir` in `common/local.properties`
+   - Extracted to `ios/godot/` by default, or to the path set by `godot.dir` in `common/config/local.properties`
    - The download is skipped if the correct version is already present (checked via a `GODOT_VERSION` file), and runs again if the directory has been removed
    - If the directory exists but contains a different version, the build fails with a clear error - run `./script/build_ios.sh -gG` to switch versions
 
@@ -843,7 +852,7 @@ The iOS build process involves several steps that are orchestrated automatically
 
 #### Output Locations
 
-- **Godot headers:** `ios/godot/` (default) or path set by `godot.dir` in `common/local.properties`
+- **Godot headers:** `ios/godot/` (default) or path set by `godot.dir` in `common/config/local.properties`
 - **Godot iOS Simulator library (test runs only):** `<godot dir>/bin/libgodot.ios.template_debug.arm64.simulator.a`, downloaded automatically by `downloadGodotiOSLibrary` when `testiOS` runs and the library is missing
 - **Build artifacts:** `ios/build/`
 - **xcarchives:** `ios/build/lib/ios_debug.xcarchive`, `ios_release.xcarchive`, `sim_debug.xcarchive`, `sim_release.xcarchive`
@@ -1077,7 +1086,7 @@ When the key is `false` or absent, `runIntegrationTests` only prints a notice; n
 #### Configuring
 
 - **Godot version:** taken from `godotVersion` and `godotReleaseType` in `common/config/godot.properties`, the same values used for the Android library and iOS headers. Nothing else needs to change when you update Godot.
-- **Editor cache:** the editor is downloaded once by `downloadGodotEditor` into `addon/godot-editor/<version>-<releaseType>/<platform>/` and reused on later runs. Set `godot.editor.dir` in `common/local.properties` to use another location (see [Local Configuration](#-local-configuration)). Delete the directory to force a fresh download.
+- **Editor cache:** the editor is downloaded once by `downloadGodotEditor` into `addon/godot-editor/<version>-<releaseType>/<platform>/` and reused on later runs. Set `godot.editor.dir` in `common/config/local.properties` to use another location (see [Local Configuration](#-local-configuration)). Delete the directory to force a fresh download.
 
 #### Running integration tests
 
@@ -1731,6 +1740,13 @@ cd common
 ./gradlew clean build
 ```
 
+**Problem:** Build fails with "SDK location not found"
+```bash
+# Solution: set ANDROID_HOME, or set sdk.dir in common/local.properties.
+# sdk.dir has no effect in common/config/local.properties.
+echo "sdk.dir=/path/to/your/android-sdk" >> common/local.properties
+```
+
 **Problem:** Dependency resolution failures
 ```bash
 # Solution: Clear Gradle cache
@@ -1763,7 +1779,7 @@ rm -rf ios/build/DerivedData
 
 **Problem:** Build cannot find Godot headers after setting a custom `godot.dir`
 ```bash
-# Verify the path is set correctly in common/local.properties:
+# Verify the path is set correctly in common/config/local.properties:
 #   godot.dir=/your/custom/path
 # Then download the headers into that directory:
 ./script/build_ios.sh -G
