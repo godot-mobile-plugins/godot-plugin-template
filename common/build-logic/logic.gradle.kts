@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     `kotlin-dsl`
-    `java-gradle-plugin`
     kotlin("plugin.serialization") version embeddedKotlinVersion
 }
 
@@ -30,16 +29,6 @@ kotlin {
 
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(17)
-}
-
-gradlePlugin {
-    plugins {
-        create("baseConventions") {
-            id = "base-conventions"
-            implementationClass = "BaseConventionsPlugin"
-            description = "Godot Mobile Plugins base conventions plugin"
-        }
-    }
 }
 
 val buildLogicDependencies =

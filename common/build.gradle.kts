@@ -40,6 +40,33 @@ fun ktsSourceFiles(): List<String> {
         .sorted()
 }
 
+/** Returns all Ruby scripts under script/. */
+fun rubySourceFiles(): List<String> {
+    val repositoryRootDir: String by project.extra
+    return fileTree("$repositoryRootDir/script") { include("**/*.rb") }
+        .files
+        .map { it.absolutePath }
+        .sorted()
+}
+
+/** Returns all YAML files in the repository, except generated and downloaded ones. */
+fun yamlSourceFiles(): List<String> {
+    val repositoryRootDir: String by project.extra
+    return fileTree(repositoryRootDir) {
+        include("**/*.yml", "**/*.yaml")
+        exclude(
+            "**/node_modules/**",
+            "**/.git/**",
+            "**/build/**",
+            "**/.gradle/**",
+            "**/framework/**",
+            "**/demo/addons/**",
+            "ios/godot/**",
+            "addon/godot-editor/**",
+        )
+    }.files.map { it.absolutePath }.sorted()
+}
+
 // -- Tasks ---------------------------------------------------------------------
 
 tasks {
@@ -291,12 +318,6 @@ tasks {
         }
     }
 
-    val rubySourceFiles =
-        fileTree("$repositoryRootDir/script") { include("**/*.rb") }
-            .files
-            .map { it.absolutePath }
-            .sorted()
-
     fun checkRubocop(providers: ProviderFactory) {
         val rubocopAvailable =
             providers
@@ -319,7 +340,8 @@ tasks {
         val providerFactory = providers // Capture at configuration time
         doFirst {
             checkRubocop(providerFactory)
-            if (rubySourceFiles.isEmpty()) {
+            val sourceFiles = rubySourceFiles()
+            if (sourceFiles.isEmpty()) {
                 throw GradleException("checkRubyScriptFormat: no *.rb files found.")
             }
             commandLine(
@@ -327,7 +349,7 @@ tasks {
                     "rubocop",
                     "--config",
                     "$repositoryRootDir/.github/config/.rubocop.yml",
-                ) + rubySourceFiles,
+                ) + sourceFiles,
             )
         }
     }
@@ -341,7 +363,8 @@ tasks {
         val providerFactory = providers // Capture at configuration time
         doFirst {
             checkRubocop(providerFactory)
-            if (rubySourceFiles.isEmpty()) {
+            val sourceFiles = rubySourceFiles()
+            if (sourceFiles.isEmpty()) {
                 throw GradleException("applyRubyScriptFormat: no *.rb files found.")
             }
             commandLine(
@@ -350,23 +373,10 @@ tasks {
                     "--config",
                     "$repositoryRootDir/.github/config/.rubocop.yml",
                     "--autocorrect",
-                ) + rubySourceFiles,
+                ) + sourceFiles,
             )
         }
     }
-
-    val yamlSourceFiles =
-        fileTree(repositoryRootDir) {
-            include("**/*.yml", "**/*.yaml")
-            exclude(
-                "**/node_modules/**",
-                "**/.git/**",
-                "**/build/**",
-                "**/.gradle/**",
-                "**/framework/**",
-                "**/demo/addons/**",
-            )
-        }.files.map { it.absolutePath }.sorted()
 
     fun checkYamllint(providers: ProviderFactory) {
         val yamllintAvailable =
@@ -418,7 +428,8 @@ tasks {
         val providerFactory = providers // Capture at configuration time
         doFirst {
             checkYamllint(providerFactory)
-            if (yamlSourceFiles.isEmpty()) {
+            val sourceFiles = yamlSourceFiles()
+            if (sourceFiles.isEmpty()) {
                 throw GradleException("checkYamllint: no *.yml or *.yaml files found.")
             }
             commandLine(
@@ -426,7 +437,7 @@ tasks {
                     "yamllint",
                     "--config-file",
                     "$repositoryRootDir/.github/config/.yamllint.yml",
-                ) + yamlSourceFiles,
+                ) + sourceFiles,
             )
         }
     }
@@ -458,7 +469,8 @@ tasks {
         val providerFactory = providers // Capture at configuration time
         doFirst {
             checkYamlfix(providerFactory)
-            if (yamlSourceFiles.isEmpty()) {
+            val sourceFiles = yamlSourceFiles()
+            if (sourceFiles.isEmpty()) {
                 throw GradleException("formatYaml: no *.yml or *.yaml files found.")
             }
             commandLine(
@@ -466,7 +478,7 @@ tasks {
                     "yamlfix",
                     "--config-file",
                     "$repositoryRootDir/.github/config/.yamlfix.toml",
-                ) + yamlSourceFiles,
+                ) + sourceFiles,
             )
         }
     }

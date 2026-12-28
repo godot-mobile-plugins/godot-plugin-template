@@ -1541,35 +1541,44 @@ tasks {
         }
     }
 
-    register<Copy>("installToDemoiOS") {
+    register("installToDemoiOS") {
         description = "Copies the assembled iOS plugin to demo application's addons directory"
         group = "install"
 
         dependsOn("buildiOSDebug", "copyiOSBuildArtifacts")
+        // Both tasks install the addon scripts
+        mustRunAfter(project(":android").tasks.named("installToDemoAndroid"))
 
         inputs.files(project.tasks.named("copyiOSBuildArtifacts").map { it.outputs.files })
+        // Not a Copy task, because that would make the whole demo its output
+        outputs.dirs(
+            "$demoDir/addons/${pluginConfig.pluginName}",
+            "$demoDir/addons/GMPShared",
+            "$demoDir/ios/plugins/${pluginConfig.pluginName}",
+        )
 
-        destinationDir = file(demoDir)
-        duplicatesStrategy = DuplicatesStrategy.WARN
+        val fsOps = objects.newInstance<Injected>().fsOps
 
-        doFirst {
+        doLast {
             file(demoDir)
                 .resolve("ios/framework")
                 .takeIf { it.exists() }
                 ?.walkBottomUp()
                 ?.forEach { it.setWritable(true) }
 
-            delete(installedDemoAddonFiles(demoDir, pluginConfig.pluginName))
+            fsOps.delete { delete(installedDemoAddonFiles(demoDir, pluginConfig.pluginName)) }
             // An xcframework from an earlier build may have slices that the new one doesn't
             val frameworksPath = "ios/plugins/${pluginConfig.pluginName}"
             file("$pluginDir/ios/$frameworksPath").listFiles().orEmpty().forEach {
-                delete("$demoDir/$frameworksPath/${it.name}")
+                fsOps.delete { delete("$demoDir/$frameworksPath/${it.name}") }
+            }
+
+            fsOps.copy {
+                from("$pluginDir/ios")
+                into(demoDir)
+                duplicatesStrategy = DuplicatesStrategy.WARN
             }
         }
-
-        into(".") { from("$pluginDir/ios") }
-
-        outputs.dir(destinationDir)
     }
 
     register<Delete>("uninstalliOS") {

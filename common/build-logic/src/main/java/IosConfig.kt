@@ -5,7 +5,6 @@
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.util.Properties
 
 /**
  * Immutable value object holding every setting from `ios/config/ios.properties`
@@ -43,7 +42,7 @@ import java.util.Properties
  *
  * Comma-separated properties (`frameworks`, `embedded_frameworks`, `flags`) are
  * split into [List]s at load time - blank entries are dropped - so consumers never
- * need to parse delimiters themselves.
+ * need to parse delimiters themselves. See [splitCommaSeparated] for entries that contain commas.
  *
  * ## SPM dependencies reference (`spm_dependencies.json`)
  *
@@ -144,9 +143,7 @@ data class IosConfig(
             val iosConfigDir = gradleRootDir.parentFile.resolve("ios/config")
 
             // -- ios.properties ------------------------------------------------
-            val propsFile = iosConfigDir.resolve("ios.properties")
-            check(propsFile.exists()) { "iOS properties file not found: ${propsFile.absolutePath}" }
-            val props = Properties().also { it.load(propsFile.inputStream()) }
+            val props = loadProperties(iosConfigDir.resolve("ios.properties"))
 
             // -- spm_dependencies.json -----------------------------------------
             val spmFile = iosConfigDir.resolve("spm_dependencies.json")
@@ -158,29 +155,17 @@ data class IosConfig(
                 }
 
             return IosConfig(
-                platformVersion = props.require("platform_version"),
+                platformVersion = props.require("platform_version", "ios.properties"),
                 swiftVersion = props.getProperty("swift_version")?.trim() ?: "",
                 frameworks = props.splitList("frameworks"),
                 embeddedFrameworks = props.splitList("embedded_frameworks"),
                 linkerFlags = props.splitList("flags"),
                 bundleFiles = props.splitList("bundle_files"),
                 spmDependencies = spmDependencies,
-                testPlatform = props.require("test_platform"),
-                testDestinationName = props.require("test_destination_name"),
-                testOs = props.require("test_os"),
+                testPlatform = props.require("test_platform", "ios.properties"),
+                testDestinationName = props.require("test_destination_name", "ios.properties"),
+                testOs = props.require("test_os", "ios.properties"),
             )
         }
     }
 }
-
-private fun Properties.require(key: String): String =
-    getProperty(key)?.trim()
-        ?: error("Required key '$key' is missing from ios/config/ios.properties.")
-
-/** Splits a comma-separated property value into a trimmed, non-blank list. */
-private fun Properties.splitList(key: String): List<String> =
-    getProperty(key)
-        ?.split(",")
-        ?.map { it.trim() }
-        ?.filter { it.isNotBlank() }
-        ?: emptyList()

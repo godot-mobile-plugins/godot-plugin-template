@@ -85,13 +85,13 @@ data class BuildConfig(
          */
         fun load(gradleRootDir: File): BuildConfig {
             val repoRoot = gradleRootDir.parentFile
-            val buildProps = loadPropsFile(gradleRootDir.resolve("config/build.properties"))
-            val addonProps = loadPropsFile(repoRoot.resolve("addon/config/addon-build.properties"))
-            val androidProps = loadPropsFile(repoRoot.resolve("android/config/android-build.properties"))
-            val iosProps = loadPropsFile(repoRoot.resolve("ios/config/ios-build.properties"))
+            val buildProps = loadProperties(gradleRootDir.resolve("config/build.properties"))
+            val addonProps = loadProperties(repoRoot.resolve("addon/config/addon-build.properties"))
+            val androidProps = loadProperties(repoRoot.resolve("android/config/android-build.properties"))
+            val iosProps = loadProperties(repoRoot.resolve("ios/config/ios-build.properties"))
 
             return BuildConfig(
-                gradleProjectName = buildProps.require("gradleProjectName"),
+                gradleProjectName = buildProps.require("gradleProjectName", "build.properties"),
                 rootExtraProperties = buildProps.extractPrefixed("root.extra."),
                 rootExtraGradle = buildProps.extractPrefixed("root.gradle."),
                 integrationTestsEnabled =
@@ -105,17 +105,8 @@ data class BuildConfig(
                 iosExtraGradle = iosProps.extractPrefixed("gradle."),
             )
         }
-
-        private fun loadPropsFile(file: File): Properties {
-            check(file.exists()) { "Properties file not found: ${file.absolutePath}" }
-            return Properties().also { props -> file.inputStream().use { props.load(it) } }
-        }
     }
 }
-
-private fun Properties.require(key: String): String =
-    getProperty(key)?.trim()
-        ?: error("Required key '$key' is missing from build.properties.")
 
 private fun Properties.extractPrefixed(prefix: String): Map<String, String> =
     stringPropertyNames()

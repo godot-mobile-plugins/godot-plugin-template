@@ -3,7 +3,6 @@
 //
 
 import java.io.File
-import java.util.Properties
 
 /**
  * Immutable value object holding every setting from `common/config/godot.properties`.
@@ -80,17 +79,11 @@ data class GodotConfig(
          * (i.e. `rootProject.rootDir`).
          */
         fun load(gradleRootDir: File): GodotConfig {
-            val file = gradleRootDir.resolve("config/godot.properties")
-            check(file.exists()) { "Godot properties file not found: ${file.absolutePath}" }
-            val props = Properties().also { it.load(file.inputStream()) }
+            val props = loadProperties(gradleRootDir.resolve("config/godot.properties"))
             return GodotConfig(
-                godotVersion = props.require("godotVersion"),
-                godotReleaseType = props.require("godotReleaseType"),
+                godotVersion = props.require("godotVersion", "godot.properties"),
+                godotReleaseType = props.require("godotReleaseType", "godot.properties"),
             )
         }
     }
 }
-
-private fun Properties.require(key: String): String =
-    getProperty(key)?.trim()
-        ?: error("Required key '$key' is missing from godot.properties.")

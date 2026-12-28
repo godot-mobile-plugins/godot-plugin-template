@@ -94,6 +94,7 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   │       ├-- JUnitResults.kt              # Reads JUnit XML results (Android unit + integration tests)
 │   │       ├-- PluginConfig.kt              # Reads plugin.properties
 │   │       ├-- ProjectExtensions.kt         # loadPluginConfig(), loadGodotConfig(), loadIosConfig(), loadBuildConfig()
+│   │       ├-- PropertiesExtensions.kt      # Loads .properties files, required keys, comma-separated lists
 │   │       ├-- SpmDependency.kt             # Data class for spm_dependencies.json entries
 │   │       └-- TestReporting.kt             # Shared TEST RESULTS / CODE COVERAGE console tables
 │   │
@@ -470,6 +471,8 @@ Plugin-specific build customizations can be configured in the following files.
 
 Each `extra.*` key sets a Gradle extra property on the corresponding module's project. Each `gradle.*` key applies the named Gradle script file to that module via `project.apply(from = …)`. Paths of extra scripts are relative to the directory of the module (`common/` for `root.gradle.*`), for example `config/extra.gradle.kts`. Absolute paths also work.
 
+The `extra.*` keys of the `:addon` module are also GDScript tokens: `extra.myProperty` replaces `@myProperty@`. A value with commas becomes a list of quoted strings. Write `\\,` for a comma that doesn't separate entries.
+
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> Local Configuration
 
 Machine-specific paths go into two files. Both are gitignored and must be created locally:
@@ -561,8 +564,8 @@ frameworks=Foundation.framework,...
 # SPM packages should be declared in spm_dependencies.json instead.
 embedded_frameworks=res://ios/framework/*.xcframework,...
 
-# Linker flags (comma-separated; may be empty)
-flags=-ObjC,-Wl,...
+# Linker flags (comma-separated; may be empty). Commas inside a flag need two backslashes.
+flags=-ObjC,-Wl\\,-weak_framework\\,Foo
 
 # Files to include in the app bundle
 bundle_files=res://assets/VisionPlugin/face_landmarker.task
@@ -573,7 +576,7 @@ test_destination_name=iPhone 17
 test_os=latest
 ```
 
-The `frameworks`, `embedded_frameworks`, `flags`, and `bundle_files` values are comma-separated lists. The build system parses them into typed lists at configuration time (`IosConfig.kt`) - blank entries are ignored. Values are used as-is for token replacement in GDScript templates and passed directly to `xcodebuild`.
+The `frameworks`, `embedded_frameworks`, `flags`, and `bundle_files` values are comma-separated lists. The build system parses them into typed lists at configuration time (`IosConfig.kt`) - blank entries are ignored. For a comma inside an entry, write `\\,`, as in the `flags` example above, which has the entries `-ObjC` and `-Wl,-weak_framework,Foo`. A single backslash isn't enough, because it is dropped when a `.properties` file is loaded. Values are used as-is for token replacement in GDScript templates and passed directly to `xcodebuild`.
 
 `test_platform`, `test_destination_name`, and `test_os` configure the simulator used to run iOS unit tests - they are matched against `xcrun simctl list devices` to boot a simulator and build the `xcodebuild -destination` value (see [iOS Unit Tests](#ios-unit-tests)). With `test_os=latest`, the newest installed runtime that has the device is used. Set a version, for example `26.4` or `26`, to use that runtime instead; patch versions are ignored. Unlike the other `ios.properties` values, these are **not** exposed as GDScript tokens.
 

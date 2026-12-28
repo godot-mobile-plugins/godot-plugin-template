@@ -21,6 +21,13 @@ plugins {
 val pluginConfig = loadPluginConfig()
 val godotConfig = loadGodotConfig()
 
+// -- Injected services interface -----------------------------------------------
+
+interface Injected {
+    @get:Inject
+    val fsOps: FileSystemOperations
+}
+
 // -- Test-report helper functions ----------------------------------------------
 //
 // Reading coverage is Android-specific and lives here. The JUnit XML reader
@@ -219,6 +226,15 @@ abstract class JarFirstRule : AttributeDisambiguationRule<String> {
 
 fun buildTimestamp(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
 
+/** Returns the Kotlin files under src/, except the plugin class. */
+fun kotlinSourceFiles(): List<String> =
+    fileTree("src") {
+        include("**/*.kt")
+        exclude("**/*Plugin.kt")
+    }.files
+        .map { it.relativeTo(projectDir).path }
+        .sorted()
+
 /** Registers a Sync task that assembles one build variant of the Android plugin. */
 fun TaskContainerScope.registerAndroidBuildVariant(variant: String) {
     val taskName = "buildAndroid${variant.replaceFirstChar { it.uppercase() }}"
@@ -299,7 +315,7 @@ tasks {
         doLast { println("Android zip archive created at: ${archiveFile.get().asFile.path}") }
     }
 
-    register<Copy>("installToDemoAndroid") {
+    register("installToDemoAndroid") {
         description = "Copies the assembled Android plugin to demo application's addons directory"
         group = "install"
 
@@ -311,14 +327,19 @@ tasks {
 
         inputs.files(project.tasks.named("buildAndroidDebug").map { it.outputs.files })
 
-        destinationDir = file(demoDir)
-        duplicatesStrategy = DuplicatesStrategy.WARN
+        // Not a Copy task, because that would make the whole demo its output
+        outputs.dirs("$demoDir/addons/${pluginConfig.pluginName}", "$demoDir/addons/GMPShared")
 
-        doFirst { delete(installedDemoAddonFiles(demoDir, pluginConfig.pluginName)) }
+        val fsOps = objects.newInstance<Injected>().fsOps
 
-        into(".") { from("$pluginDir/android") }
-
-        outputs.dir(destinationDir)
+        doLast {
+            fsOps.delete { delete(installedDemoAddonFiles(demoDir, pluginConfig.pluginName)) }
+            fsOps.copy {
+                from("$pluginDir/android")
+                into(demoDir)
+                duplicatesStrategy = DuplicatesStrategy.WARN
+            }
+        }
     }
 
     register<Delete>("uninstallAndroid") {
@@ -441,22 +462,15 @@ tasks {
         tempAndMove(true)
     }
 
-    val kotlinSourceFiles =
-        fileTree("src") {
-            include("**/*.kt")
-            exclude("**/*Plugin.kt")
-        }.files
-            .map { it.relativeTo(projectDir).path }
-            .sorted()
-
     register<Exec>("checkKotlinFormat") {
         description = "Checks ktlint compliance of Kotlin source files under \$projectDir/src"
         group = "verification"
         workingDir = projectDir
 
         doFirst {
-            if (kotlinSourceFiles.isNotEmpty()) {
-                commandLine(listOf("ktlint") + kotlinSourceFiles)
+            val sourceFiles = kotlinSourceFiles()
+            if (sourceFiles.isNotEmpty()) {
+                commandLine(listOf("ktlint") + sourceFiles)
             } else {
                 logger.lifecycle("checkKotlinFormat: No source files found to format.")
 
@@ -473,8 +487,9 @@ tasks {
         workingDir = projectDir
 
         doFirst {
-            if (kotlinSourceFiles.isNotEmpty()) {
-                commandLine(listOf("ktlint", "--format") + kotlinSourceFiles)
+            val sourceFiles = kotlinSourceFiles()
+            if (sourceFiles.isNotEmpty()) {
+                commandLine(listOf("ktlint", "--format") + sourceFiles)
             } else {
                 logger.lifecycle("formatKotlinSource: No source files found to format.")
 

@@ -198,15 +198,8 @@ tasks {
         buildMap {
             // Custom tokens from project.extra (comma-separated values are quoted)
             project.extra.properties.forEach { (k, v) ->
-                val raw = v.toString()
-                put(
-                    k,
-                    if (raw.contains(",")) {
-                        raw.split(",").joinToString(", ") { "\"${it.trim()}\"" }
-                    } else {
-                        raw
-                    },
-                )
+                val entries = splitCommaSeparated(v.toString())
+                put(k, if (entries.size > 1) entries.toQuotedString() else entries.single())
             }
 
             // PluginConfig scalars
