@@ -2,10 +2,10 @@
 // © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
-import java.io.File
 import kotlinx.serialization.json.Json
 import org.gradle.api.Project
 import org.gradle.api.file.FileTree
+import java.io.File
 
 // -- Config loaders ------------------------------------------------------------
 //
@@ -33,14 +33,12 @@ import org.gradle.api.file.FileTree
 /**
  * Loads [PluginConfig] from `gradle/config/plugin.properties`.
  */
-fun Project.loadPluginConfig(): PluginConfig =
-    PluginConfig.load(rootProject.rootDir)
+fun Project.loadPluginConfig(): PluginConfig = PluginConfig.load(rootProject.rootDir)
 
 /**
  * Loads [GodotConfig] from `gradle/config/godot.properties`.
  */
-fun Project.loadGodotConfig(): GodotConfig =
-    GodotConfig.load(rootProject.rootDir)
+fun Project.loadGodotConfig(): GodotConfig = GodotConfig.load(rootProject.rootDir)
 
 /**
  * Loads [IosConfig] from `ios/config/ios.properties` at the repository root.
@@ -48,16 +46,14 @@ fun Project.loadGodotConfig(): GodotConfig =
  * The repository root is resolved as `rootProject.rootDir.parentFile` (i.e. one
  * level above the `gradle/` project directory).
  */
-fun Project.loadIosConfig(): IosConfig =
-    IosConfig.load(rootProject.rootDir)
+fun Project.loadIosConfig(): IosConfig = IosConfig.load(rootProject.rootDir)
 
 /**
  * Loads [BuildConfig] from all four per-module properties files:
  * `gradle/config/build.properties`, `addon/config/addon-build.properties`,
  * `android/config/android-build.properties`, and `ios/config/ios-build.properties`.
  */
-fun Project.loadBuildConfig(): BuildConfig =
-    BuildConfig.load(rootProject.rootDir)
+fun Project.loadBuildConfig(): BuildConfig = BuildConfig.load(rootProject.rootDir)
 
 // -- SPM helpers ---------------------------------------------------------------
 

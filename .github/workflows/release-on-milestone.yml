@@ -19,6 +19,7 @@ jobs:
     name: Build archives & create draft release
     if: ${{ !github.event.repository.is_template }}
     runs-on: macos-latest
+    timeout-minutes: 90
     env:
       TAG_NAME: v${{ inputs.version || github.event.milestone.title }}
       EXPECTED_VERSION: ${{ inputs.version || github.event.milestone.title }}
@@ -58,10 +59,6 @@ jobs:
           echo "Validation Successful."
           echo "The pluginVersion '${PLUGIN_VERSION}' correctly matches \
           the triggered version '${EXPECTED_VERSION}'."
-
-      # -- Node ----------------------------------------------------------------
-      - name: Install Node
-        uses: ./.github/actions/install-node
 
       # -- Java ----------------------------------------------------------------
       - name: Set up JDK

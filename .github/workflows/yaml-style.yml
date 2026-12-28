@@ -9,6 +9,9 @@ on:
     paths:
       - .github/**/*.yml
       - .github/**/*.yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate-actions:
     name: Lint and Validate YAML
@@ -18,13 +21,18 @@ jobs:
         uses: actions/checkout@v7
       - name: Install Linting Tools
         run: |
+          YAMLLINT_VERSION="1.38.0"
+          ACTIONLINT_VERSION="1.7.12"
+
           # Install yamllint for style checking
-          sudo apt-get update
-          sudo apt-get install -y yamllint
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install "yamllint==${YAMLLINT_VERSION}"
 
           # Download actionlint for GitHub Actions syntax validation
-          bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-          sudo mv actionlint /usr/local/bin/
+          BASE_URL="https://github.com/rhysd/actionlint/releases/download"
+          curl -fsSL "${BASE_URL}/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            | tar -xzf - -C "$RUNNER_TEMP/lint/bin" actionlint
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
       - name: Check YAML Style (yamllint)
         run: |
           yamllint .github/ --config-file .github/config/.yamllint.yml

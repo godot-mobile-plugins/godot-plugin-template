@@ -12,18 +12,18 @@ on:
       - android/src/**
       - android/**/*.gradle.kts
       - .github/workflows/android-ci.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android-build-and-test:
     name: Android Build & Tests
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       # -- Checkout ------------------------------------------------------------
       - name: Checkout
         uses: actions/checkout@v7
-
-      # -- Node ----------------------------------------------------------------
-      - name: Install Node
-        uses: ./.github/actions/install-node
 
       # -- Java ----------------------------------------------------------------
       - name: Set up JDK

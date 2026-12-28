@@ -14,7 +14,11 @@ on:
       - .editorconfig
       - .github/config/.clang-format
       - .github/config/.swiftlint.yml
+      - .github/actions/install-ec/**
       - .github/workflows/ios-style.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ios-style:
     runs-on: macos-latest
@@ -22,19 +26,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Install SwiftLint
-        run: brew install swiftlint
+        run: |
+          SWIFTLINT_VERSION="0.65.1"
+          BASE_URL="https://github.com/realm/SwiftLint/releases/download"
+          curl -fsSL "${BASE_URL}/${SWIFTLINT_VERSION}/portable_swiftlint.zip" -o "$RUNNER_TEMP/swiftlint.zip"
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
       - name: Install clang-format
-        run: brew install clang-format
+        run: |
+          CLANG_FORMAT_VERSION="23.1.8"
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install "clang-format==${CLANG_FORMAT_VERSION}"
+          echo "$RUNNER_TEMP/clang-format/bin" >> "$GITHUB_PATH"
       - name: Run SwiftLint
         run: |
+          swiftlint version
           find ios/src \( -name "*.swift" \) -print0 | xargs -0 swiftlint lint \
             --config "$GITHUB_WORKSPACE/.github/config/.swiftlint.yml"
       - name: Run clang-format check
         run: |
+          clang-format --version
           find ios/src \( -name "*.m" -o -name "*.mm" -o -name "*.h" \) \
             -print0 | xargs -0 clang-format --style=file:.github/config/.clang-format --dry-run --Werror
       - name: Install editorconfig-checker
-        run: brew install editorconfig-checker
+        uses: ./.github/actions/install-ec
       - name: Verify EditorConfig (Final Newline & Trailing Space)
         run: |-
           find ios/src \( \

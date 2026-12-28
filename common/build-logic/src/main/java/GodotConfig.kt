@@ -84,7 +84,7 @@ data class GodotConfig(
             check(file.exists()) { "Godot properties file not found: ${file.absolutePath}" }
             val props = Properties().also { it.load(file.inputStream()) }
             return GodotConfig(
-                godotVersion     = props.require("godotVersion"),
+                godotVersion = props.require("godotVersion"),
                 godotReleaseType = props.require("godotReleaseType"),
             )
         }

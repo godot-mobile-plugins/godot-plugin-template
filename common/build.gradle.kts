@@ -27,12 +27,15 @@ allprojects {
 
 // -- Helpers -------------------------------------------------------------------
 
-/** Returns all *.gradle.kts files under addon/, android/, common/, and ios/. */
+/** Returns all *.gradle.kts files under addon/, android/, common/, and ios/, and the Kotlin files of build-logic. */
 fun ktsSourceFiles(): List<String> {
     val repositoryRootDir: String by project.extra
     return listOf("addon", "android", "common", "ios")
         .flatMap { dir ->
-            fileTree("$repositoryRootDir/$dir") { include("*.gradle.kts") }.files
+            fileTree("$repositoryRootDir/$dir") {
+                include("**/*.gradle.kts", "build-logic/src/**/*.kt")
+                exclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "godot/**", "godot-editor/**")
+            }.files
         }.map { it.relativeTo(file(repositoryRootDir)).path }
         .sorted()
 }
@@ -188,7 +191,7 @@ tasks {
     }
 
     register<Exec>("checkKtsFormat") {
-        description = "Checks ktlint compliance of Gradle Kotlin DSL files (dry-run)"
+        description = "Checks ktlint compliance of the Kotlin files of the build (dry-run)"
         group = "verification"
 
         workingDir = file(repositoryRootDir)
@@ -205,7 +208,7 @@ tasks {
     }
 
     register<Exec>("formatKtsSource") {
-        description = "Formats Gradle Kotlin DSL files in-place using ktlint --format"
+        description = "Formats the Kotlin files of the build in-place using ktlint --format"
         group = "formatting"
 
         workingDir = file(repositoryRootDir)
@@ -222,7 +225,7 @@ tasks {
     }
 
     register<Exec>("checkBashScriptFormat") {
-        description = "Checks ShellCheck compliance of all shell scripts under script/"
+        description = "Checks ShellCheck compliance of all shell scripts under script/ and docs/"
         group = "verification"
 
         workingDir = file(repositoryRootDir)
@@ -245,12 +248,12 @@ tasks {
             }
 
             val sourceFiles =
-                fileTree("$repositoryRootDir/script") { include("**/*.sh") }
-                    .files
+                listOf("script", "docs")
+                    .flatMap { fileTree("$repositoryRootDir/$it") { include("**/*.sh") }.files }
                     .map { it.absolutePath }
                     .sorted()
             if (sourceFiles.isEmpty()) {
-                throw GradleException("checkBashScriptFormat: no *.sh files found under script/")
+                throw GradleException("checkBashScriptFormat: no *.sh files found under script/ or docs/")
             }
 
             commandLine(listOf("shellcheck") + sourceFiles)
@@ -258,7 +261,7 @@ tasks {
     }
 
     register<Exec>("applyBashScriptFormat") {
-        description = "Applies ShellCheck suggested fixes to shell scripts under script/ via git apply"
+        description = "Applies ShellCheck suggested fixes to shell scripts under script/ and docs/ via git apply"
         group = "formatting"
 
         workingDir = file(repositoryRootDir)
@@ -283,7 +286,7 @@ tasks {
             commandLine(
                 "sh",
                 "-c",
-                "find script -name '*.sh' -print0 | xargs -0 shellcheck --format=diff | git apply --allow-empty",
+                "find script docs -name '*.sh' -print0 | xargs -0 shellcheck --format=diff | git apply --allow-empty",
             )
         }
     }

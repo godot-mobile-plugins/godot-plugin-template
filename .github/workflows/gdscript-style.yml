@@ -13,6 +13,9 @@ on:
       - .github/config/.gdformatrc
       - .github/actions/install-ec/**
       - .github/workflows/gdscript-style.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   gdscript-style:
     runs-on: ubuntu-22.04
@@ -21,8 +24,9 @@ jobs:
         uses: actions/checkout@v7
       - name: Install gdtoolkit
         run: |
+          GDTOOLKIT_VERSION="4.5.0"
           python3 -m venv /opt/gdtoolkit
-          /opt/gdtoolkit/bin/pip install gdtoolkit
+          /opt/gdtoolkit/bin/pip install "gdtoolkit==${GDTOOLKIT_VERSION}"
           echo "/opt/gdtoolkit/bin" >> "$GITHUB_PATH"
           /opt/gdtoolkit/bin/gdformat --version
       - name: Verify Formatting

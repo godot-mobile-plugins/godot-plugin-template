@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: 3.x
       - name: Install Dependencies
-        run: pip install pyyaml google-genai
+        run: pip install pyyaml==6.0.5 google-genai==3.12.0
       - name: Load Labels Configuration
         id: load_config
         run: |-
@@ -88,6 +88,13 @@ jobs:
 
           class RetriesExhausted(Exception):
               pass
+
+          # The secret isn't available in forks, for example
+          if not os.environ['GEMINI_API_KEY']:
+              print("::notice title=Issue not labeled::The GEMINI_API_KEY secret isn't set.")
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+                  f.write("labels=\n")
+              exit(0)
 
           valid_labels = json.loads(os.environ['VALID_LABELS'])
           valid_label_names = json.loads(os.environ['VALID_LABEL_NAMES'])
