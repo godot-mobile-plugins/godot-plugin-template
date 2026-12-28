@@ -145,6 +145,8 @@ Steps:
 - copy the contents of its `res` folder (`addons`, and `ios` in iOS and Multi archives) to your Godot project's root directory, merging them with any existing folders
 - enable the plugin via the `Plugins` tab of `Project->Project Settings...` menu, in the Godot Editor
 
+> **Note (iOS):** the `PluginTemplatePlugin.gdip` file in `ios/plugins/PluginTemplatePlugin/` refers to `PluginTemplatePlugin.xcframework`, but the folder contains `PluginTemplatePlugin.debug.xcframework` and `PluginTemplatePlugin.release.xcframework` instead. This is expected: Godot's iOS export uses the `.debug` or `.release` one, depending on the export mode. Keep both, because Godot leaves the plugin out if one of them is missing.
+
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="18"> Installing via Godot Asset Store
 For Godot 4.7 and later.
 
