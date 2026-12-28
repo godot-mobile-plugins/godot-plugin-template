@@ -13,6 +13,17 @@ on:
       - addon/**/*.gradle.kts
       - ios/config/**
       - .github/workflows/integration-ci.yml
+  # Shows the state of main, and fills the caches that pull requests use
+  push:
+    branches:
+      - main
+    paths:
+      - common/**
+      - addon/config/**
+      - addon/src/**
+      - addon/**/*.gradle.kts
+      - ios/config/**
+      - .github/workflows/integration-ci.yml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -33,6 +44,13 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+
+      # -- Godot ---------------------------------------------------------------
+      - name: Cache Godot editor
+        uses: actions/cache@v5
+        with:
+          path: addon/godot-editor
+          key: godot-editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('common/config/godot.properties') }}
 
       # -- Gradle --------------------------------------------------------------
       - name: Make Gradle wrapper executable

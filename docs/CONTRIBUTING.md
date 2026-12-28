@@ -1,5 +1,6 @@
 ![Android CI](https://github.com/godot-mobile-plugins/godot-plugin-template/actions/workflows/android-ci.yml/badge.svg)
 ![iOS CI](https://github.com/godot-mobile-plugins/godot-plugin-template/actions/workflows/ios-ci.yml/badge.svg)
+![Integration CI](https://github.com/godot-mobile-plugins/godot-plugin-template/actions/workflows/integration-ci.yml/badge.svg)
 
 # <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="28"> Contributing
 
@@ -1304,6 +1305,8 @@ The iOS and Multi archives contain the plugin for devices and for the iOS Simula
 
 This section describes each GitHub Actions workflow in `.github/workflows/`, covering what it does, when it runs, and which tools it relies on.
 
+`android-ci.yml`, `integration-ci.yml` and `ios-ci.yml` also run after a merge to `main`, so their badges show the state of `main`. These runs also fill the caches of the Godot downloads and of Gradle. Pull requests can only use caches from `main` and their own earlier runs.
+
 When you push to a pull request again, the workflows that check pull requests cancel their previous run on it. The style workflows use fixed tool versions; see [Developer Tools](#developer-tools-optional---required-for-format-checking).
 
 ---
@@ -1339,7 +1342,7 @@ To use another project, change `project-url` in the workflow.
 
 ### Android CI (`android-ci.yml`)
 
-**Trigger:** Pull requests targeting `main` that touch any of the following paths:
+**Trigger:** Pull requests targeting `main` and pushes to `main` that touch any of the following paths:
 
 - `common/**`
 - `android/config/**`
@@ -1355,7 +1358,7 @@ Check that the Android plugin builds and passes its unit tests after each PR sub
 
 **What it does:**
 
-Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs the unit tests with `:android:printTestSummary`, which prints the TEST RESULTS and CODE COVERAGE tables. The JUnit XML results are uploaded as the `android-test-results` artifact even when tests fail, and the job then fails if any test failed. The job is stopped after 30 minutes.
+Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs the unit tests with `:android:printTestSummary`, which prints the TEST RESULTS and CODE COVERAGE tables. The JUnit XML results are uploaded as the `android-test-results` artifact even when tests fail, and the job then fails if any test failed. After the tests, Android Lint checks the library with `:android:lintDebug`, and the job fails if it finds errors. The job is stopped after 30 minutes.
 
 **Steps summary:**
 
@@ -1364,10 +1367,12 @@ Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs t
 | Checkout | Checks out the repository |
 | Set up JDK | Installs Temurin JDK 17 |
 | Setup Android SDK | Installs the Android SDK via `android-actions/setup-android` |
+| Cache Godot Android library | Caches `android/libs` until `common/config/godot.properties` changes |
 | Make Gradle wrapper executable | `chmod +x common/gradlew` |
 | Build Android debug | Runs `./gradlew buildAndroidDebug` from `common/` |
 | Run Android unit tests | Runs `./gradlew :android:printTestSummary` from `common/` (continues on error) |
 | Upload Android test results | Uploads `android/build/test-results/testDebugUnitTest/` |
+| Run Android Lint | Runs `./gradlew :android:lintDebug` from `common/` |
 | Fail job if tests failed | Re-fails the job after the upload |
 
 ---
@@ -1511,9 +1516,30 @@ Validates formatting of all Gradle Kotlin DSL build files and of the Kotlin file
 
 ---
 
+### Gradle Wrapper (`gradle-wrapper.yml`)
+
+**Trigger:** All pull requests targeting `main` and all pushes to `main`.
+
+**Runner:** `ubuntu-22.04`
+
+**What it does:**
+
+Checks that `gradle-wrapper.jar` is an official Gradle file, with [gradle/actions/wrapper-validation](https://github.com/gradle/actions/tree/main/wrapper-validation). Every build runs this file, and changes to it can't be reviewed in a pull request.
+
+The Gradle distribution that the wrapper downloads is checked too: `distributionSha256Sum` in `common/gradle/wrapper/gradle-wrapper.properties` has its [official checksum](https://gradle.org/release-checksums/). When you update Gradle, change the checksum together with `distributionUrl`.
+
+**Steps summary:**
+
+| Step | Description |
+|------|-------------|
+| Checkout | Checks out the repository |
+| Validate gradle-wrapper.jar | Compares the file's checksum with those of the official Gradle releases |
+
+---
+
 ### Integration CI (`integration-ci.yml`)
 
-**Trigger:** Pull requests targeting `main` that touch any of the following paths:
+**Trigger:** Pull requests targeting `main` and pushes to `main` that touch any of the following paths:
 
 - `common/**`
 - `addon/config/**`
@@ -1538,6 +1564,7 @@ Runs `./gradlew :addon:runIntegrationTests` from `common/`, which downloads the 
 |------|-------------|
 | Checkout | Checks out the repository |
 | Set up JDK | Installs Temurin JDK 17 |
+| Cache Godot editor | Caches `addon/godot-editor` until `common/config/godot.properties` changes |
 | Make Gradle wrapper executable | `chmod +x common/gradlew` |
 | Run integration tests | Runs `./gradlew :addon:runIntegrationTests` (continues on error) |
 | Upload integration test results | Uploads `addon/build/test-results/integrationTest/` |
@@ -1547,7 +1574,7 @@ Runs `./gradlew :addon:runIntegrationTests` from `common/`, which downloads the 
 
 ### iOS CI (`ios-ci.yml`)
 
-**Trigger:** Pull requests targeting `main` that touch any of the following paths:
+**Trigger:** Pull requests targeting `main` and pushes to `main` that touch any of the following paths:
 
 - `common/**`
 - `ios/config/**`
@@ -1573,6 +1600,7 @@ Builds a debug iOS xcframework with the `buildiOSDebug` Gradle task, then runs t
 |------|-------------|
 | Checkout | Checks out the repository |
 | Set up JDK | Installs Temurin JDK 17 |
+| Cache Godot headers and simulator library | Caches `ios/godot` until `common/config/godot.properties` changes |
 | Make Gradle wrapper executable | `chmod +x common/gradlew` |
 | Build iOS debug | Runs `./gradlew buildiOSDebug` from `common/` |
 | Run iOS unit tests | Runs `./gradlew :ios:testiOS` from `common/` (continues on error) |

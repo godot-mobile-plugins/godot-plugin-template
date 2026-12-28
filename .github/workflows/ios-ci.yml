@@ -14,6 +14,18 @@ on:
       - ios/*.xcodeproj/**
       - script/spm_manager.rb
       - .github/workflows/ios-ci.yml
+  # Shows the state of main, and fills the caches that pull requests use
+  push:
+    branches:
+      - main
+    paths:
+      - common/**
+      - ios/config/**
+      - ios/src/**
+      - ios/**/*.gradle.kts
+      - ios/*.xcodeproj/**
+      - script/spm_manager.rb
+      - .github/workflows/ios-ci.yml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -34,6 +46,13 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+
+      # -- Godot ---------------------------------------------------------------
+      - name: Cache Godot headers and simulator library
+        uses: actions/cache@v5
+        with:
+          path: ios/godot
+          key: godot-ios-${{ hashFiles('common/config/godot.properties') }}
 
       # -- Gradle --------------------------------------------------------------
       - name: Make Gradle wrapper executable

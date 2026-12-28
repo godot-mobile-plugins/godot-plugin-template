@@ -12,6 +12,16 @@ on:
       - android/src/**
       - android/**/*.gradle.kts
       - .github/workflows/android-ci.yml
+  # Shows the state of main, and fills the caches that pull requests use
+  push:
+    branches:
+      - main
+    paths:
+      - common/**
+      - android/config/**
+      - android/src/**
+      - android/**/*.gradle.kts
+      - .github/workflows/android-ci.yml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -36,6 +46,13 @@ jobs:
       # -- Android SDK ---------------------------------------------------------
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
+
+      # -- Godot ---------------------------------------------------------------
+      - name: Cache Godot Android library
+        uses: actions/cache@v5
+        with:
+          path: android/libs
+          key: godot-android-${{ hashFiles('common/config/godot.properties') }}
 
       # -- Gradle --------------------------------------------------------------
       - name: Make Gradle wrapper executable
@@ -67,6 +84,11 @@ jobs:
           name: android-test-results
           path: android/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
+
+      # Only errors fail this step, not warnings
+      - name: Run Android Lint
+        working-directory: common
+        run: ./gradlew :android:lintDebug --no-daemon
 
       # Re-fail the job after the artifact is safely uploaded
       - name: Fail job if tests failed
