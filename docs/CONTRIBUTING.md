@@ -1141,9 +1141,9 @@ cd common
 |------|-------------|-------------|
 | 1 | `downloadGodotEditor` | Downloads `Godot_v<version>-<releaseType>_<platform>.zip` from `godotengine/godot-builds` releases and extracts it. Skipped when the matching version is already cached. |
 | 2 | `prepareIntegrationTestProject` | Generates the addon GDScript (`generateGDScript`, `generateSharedGDScript`, `installGmpMenu`, `copyAssets`) and assembles a Godot project in `addon/build/integration-test/project/` from `addon/src/test/integration/` plus the generated `addons/` folders. Also writes `expected_export.json`, with the values from the build configuration that the export plugins must use. The demo project is not used. |
-| 3 | `runIntegrationTests` | Runs `godot --headless --import` so global classes are registered, then runs `res://runner/IntegrationTestRunner.gd` twice: normally for the suites in `tests/`, and with `--editor` for the suites in `tests/editor/`. The runner writes one JUnit XML file per suite; the task prints them with the shared TEST RESULTS table and fails the build if any test failed, Godot exited with an error, or the run took more than 10 minutes. |
+| 3 | `runIntegrationTests` | Runs `godot --headless --import` so global classes are registered, and runs it once more if it fails, because Godot 4.8 sometimes crashes after the import. Then runs `res://runner/IntegrationTestRunner.gd` twice: normally for the suites in `tests/`, and with `--editor` for the suites in `tests/editor/`. The runner writes one JUnit XML file per suite; the task prints them with the shared TEST RESULTS table and fails the build if any test failed, Godot exited with an error, or the run took more than 10 minutes. |
 
-Godot's import log is saved to `addon/build/integration-test/import.log`.
+Godot's import log is saved to `addon/build/integration-test/import.log`. If the import ran twice, the log has both runs.
 
 #### Output
 
