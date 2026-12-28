@@ -18,9 +18,11 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 - [Code Formatting](#-code-formatting)
 - [Testing](#-testing)
 - [Creating Releases](#-creating-releases)
+- [GitHub Actions Workflows](#-github-actions-workflows)
 - [Installation](#-installation)
 - [Troubleshooting](#-troubleshooting)
 - [Contributing Guidelines](#-contributing-guidelines)
+- [Additional Resources](#-additional-resources)
 
 ---
 
@@ -39,6 +41,9 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   │
 │   ├-- config/
 │   │   └-- addon-build.properties           # Gradle build customization for addon module
+│   │
+│   ├-- gmp-menu/                            # Downloaded GMP Menu archives (gitignored; default location;
+│   │                                        # configurable via local.properties)
 │   │
 │   ├-- godot-editor/                        # Downloaded Godot editor for integration tests (gitignored;
 │   │                                        # default location; configurable via local.properties)
@@ -78,7 +83,7 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   │   └-- reports/                         # Build reports
 │   │
 │   ├-- build-logic/                       # Convention plugin (precompiled script plugins)
-│   │   ├-- build.gradle.kts
+│   │   ├-- logic.gradle.kts                 # Build script of the convention plugin
 │   │   ├-- settings.gradle.kts
 │   │   └-- src/main/java/
 │   │       ├-- base-conventions.gradle.kts  # Core convention plugin - applied by every module
@@ -102,7 +107,7 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │
 ├-- demo/                                  # Demo application
 │   ├-- addons/                              # Installed plugin files
-│   ├-- ios/                                 # iOS-specific demo files
+│   ├-- ios/                                 # Installed iOS plugin files (gitignored)
 │   └-- *.gd                                 # Demo app scripts
 │
 ├-- ios/                                   # iOS platform module
@@ -110,8 +115,10 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   ├-- ?.gradle.kts                         # Any extra iOS-specific Gradle configuration (configured in
 │   │                                        # ios/config/ios-build.properties) for the plugin goes here
 │   │
-│   ├-- src/                                 # iOS platform code
-│   ├-- test/                                # iOS test code
+│   ├-- src/
+│   │   ├-- main/                            # iOS platform code
+│   │   └-- test/                            # iOS test code
+│   │
 │   ├-- plugin.xcodeproj/                    # Xcode project
 │   ├-- build/                               # iOS build outputs
 │   │
@@ -122,12 +129,14 @@ Thank you for your interest in contributing to the Godot PluginTemplate Plugin! 
 │   │   ├-- spm_test_dependencies.json       # Optional: SPM dependency configuration (test target only)
 │   │   └-- *.gdip                           # Godot iOS plugin config
 │   │
-│   └-- godot/                               # Downloaded Godot source (default location; configurable via local.properties)
+│   └-- godot/                               # Downloaded Godot headers (default location; configurable via local.properties)
 │
 ├-- script/                                # Build and utility scripts
 │   ├-- build.sh                             # Main build script
 │   ├-- build_android.sh                     # Android build script
 │   ├-- build_ios.sh                         # iOS build script
+│   ├-- echocolor.sh                         # Prints colored text (used by the other scripts)
+│   ├-- init.sh                              # Renames the template to create a new plugin
 │   ├-- install.sh                           # Plugin installation script
 │   ├-- run_gradle_task.sh                   # Gradle task runner
 │   └-- spm_manager.rb                       # Ruby script for managing SPM dependencies in Xcode project
@@ -152,7 +161,7 @@ All plugin, Godot, iOS, and build settings are loaded once into typed immutable 
 | `loadPluginConfig()` | `PluginConfig` | `common/config/plugin.properties`             |
 | `loadGodotConfig()`  | `GodotConfig`  | `common/config/godot.properties`              |
 | `loadIosConfig()`    | `IosConfig`    | `ios/config/ios.properties` + `ios/config/spm_dependencies.json` |
-| `loadBuildConfig()`  | `BuildConfig`  | `common/config/build.properties` + all four `*-build.properties` |
+| `loadBuildConfig()`  | `BuildConfig`  | `common/config/build.properties` + the three `*-build.properties` |
 
 Usage in any module build script:
 
@@ -172,10 +181,9 @@ println(iosConfig.frameworks)           // List<String> - already parsed
 
 Applying `id("base-conventions")` in a module build script:
 
-1. Loads all four config data classes.
-2. Bridges every scalar config value onto `project.extra` (for compatibility with `apply(from = …)` scripts that cannot reference build-logic types directly).
-3. Sets shared directory-layout extras (`pluginDir`, `repositoryRootDir`, `archiveDir`, `demoDir`).
-4. Applies the per-module user-defined extra properties and extra Gradle scripts from `BuildConfig`, scoped by `project.path` - so `:android` only receives `BuildConfig.androidExtraProperties` / `androidExtraGradle`, `:ios` only receives the iOS equivalents, and so on.
+1. Makes the config data classes and their loader functions available to the script. Config values are **not** copied to `project.extra`; read them through the loader functions.
+2. Sets shared directory-layout extras (`pluginDir`, `repositoryRootDir`, `archiveDir`, `demoDir`, `templateDir`, `sharedTemplateDir`, `outputDir`).
+3. Applies the per-module user-defined extra properties and extra Gradle scripts from `BuildConfig`, scoped by `project.path` - so `:android` only receives `BuildConfig.androidExtraProperties` / `androidExtraGradle`, `:ios` only receives the iOS equivalents, and so on.
 
 ### `IosConfig` List Fields
 
@@ -195,15 +203,13 @@ iosConfig.linkerFlags        // ["-ObjC"]
 | Field      | Type           | Description                                      |
 |------------|----------------|--------------------------------------------------|
 | `url`      | `String`       | Git repository URL of the Swift package          |
-| `version`  | `String`       | Minimum version requirement                      |
+| `version`  | `String`       | Package version (minimum in the plugin's own build, exact at export) |
 | `products` | `List<String>` | SPM product names to link against                |
 
 ```kotlin
 val iosConfig = loadIosConfig()
 iosConfig.spmDependencies   // [SpmDependency(url="https://...", version="1.2.3", products=["ProductA"])]
 ```
-
-`base-conventions` bridges this list onto `project.extra["iosSpmDependencies"]` so it is accessible from any task lambda that cannot reference `IosConfig` by type directly.
 
 The `addon-build.gradle.kts` `generateGDScript` and `generateSharedGDScript` tasks expose the list via the `@spmDependencies@` token. Each dependency is rendered as a GDScript dictionary literal using [StringName](https://docs.godotengine.org/en/stable/classes/class_stringname.html) key syntax (`&"key"`), and multiple entries are joined with `, ` — without outer brackets, because they are supplied by the surrounding GDScript constant:
 
@@ -258,7 +264,7 @@ Sample `local.properties` on Unix-like command-line:
 sdk.dir=/usr/lib/android-sdk
 ```
 
-Optionally, set `godot.dir` to use a Godot source tree at a custom location instead of the default `ios/godot/`:
+Optionally, set `godot.dir` to keep the Godot headers at a custom location instead of the default `ios/godot/`:
 ```properties
 godot.dir=/path/to/your/shared/godot
 ```
@@ -273,13 +279,18 @@ godot.dir=/path/to/your/shared/godot
 
 These tools are needed when running `checkFormat` or `applyFormat` tasks:
 
-- **ktlint** - Kotlin/KTS formatter: `brew install ktlint`
+- **ktlint** - Kotlin and Gradle KTS formatter: `brew install ktlint`
 - **shellcheck** - Shell script linter: `brew install shellcheck`
 - **editorconfig-checker** - EditorConfig compliance: `brew install editorconfig-checker`
 - **clang-format** - ObjC/C++ formatter: `brew install clang-format` (iOS only)
 - **swiftlint** - Swift linter/formatter: `brew install swiftlint` (iOS only)
-- **gdformat** - GDScript formatter: install via the Godot toolchain
+- **gdformat** - GDScript formatter: `pip install gdtoolkit`
 - **rubocop** - Ruby linter/formatter: `gem install rubocop` (also used to lint `script/spm_manager.rb`)
+- **yamllint** - YAML linter: `brew install yamllint` (`checkFormat` only)
+- **actionlint** - GitHub Actions workflow linter: `brew install actionlint` (`checkFormat` only)
+- **yamlfix** - YAML formatter: `pip install yamlfix` (`applyFormat` only)
+
+The build downloads Checkstyle and Prettier (with Node.js) itself.
 
 ### Verifying Prerequisites
 
@@ -461,10 +472,10 @@ sdk.dir=/usr/lib/android-sdk
 
 #### Godot Directory (iOS - optional)
 
-By default, the iOS build scripts download and use the Godot source from `ios/godot/` inside the project. If you want to use a Godot source tree located elsewhere on your machine (e.g. to share it across multiple plugin projects), set `godot.dir` in `local.properties`:
+By default, the iOS build downloads the Godot headers into `ios/godot/` inside the project. If you want to keep them elsewhere on your machine (e.g. to share it across multiple plugin projects), set `godot.dir` in `local.properties`:
 
 ```properties
-# Use a shared Godot source directory outside the project
+# Use a shared Godot headers directory outside the project
 godot.dir=/path/to/your/shared/godot
 ```
 
@@ -501,7 +512,7 @@ The GMP Menu release archives are cached in `addon/gmp-menu/`. To share them acr
 gmp.menu.dir=/path/to/your/shared/gmp-menu
 ```
 
-**Note:** The Godot headers directory must contain a `GODOT_VERSION` file whose content matches the `godotVersion` property in `common/config/godot.properties`. The `downloadGodotHeaders` Gradle task creates this file automatically when it downloads the headers. If the directory already exists but contains a different version, the build will fail with a clear error message - run `./script/build_ios.sh -gG` to remove the old directory and re-download the correct version.
+**Note:** The Godot headers directory must contain a `GODOT_VERSION` file whose content matches `<godotVersion>-<godotReleaseType>` from `common/config/godot.properties`, for example `4.8-stable`. The `downloadGodotHeaders` Gradle task creates this file automatically when it downloads the headers. If the directory already exists but contains a different version, the build will fail with a clear error message - run `./script/build_ios.sh -gG` to remove the old directory and re-download the correct version.
 
 ### <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> iOS Configuration
 
@@ -580,7 +591,7 @@ If the plugin has no SPM dependencies, remove the file or leave the list empty:
 ]
 ```
 
-Dependencies declared in `spm_dependencies.json` are added to the **main plugin target** (`<pluginModuleName>_plugin`) as compile-only (`--no-link`) dependencies via `script/spm_manager.rb` - they're available for the Swift compiler to resolve imports against, but are not linked into the plugin's static library. The consuming Godot app links them independently at export time using the committed `Package.resolved`.
+Dependencies declared in `spm_dependencies.json` are added to the **main plugin target** (`<pluginModuleName>_plugin`) as compile-only (`--no-link`) dependencies via `script/spm_manager.rb` - they're available for the Swift compiler to resolve imports against, but are not linked into the plugin's static library. The exported app links them itself (see [SPM packages at export time](#spm-packages-at-export-time)).
 
 To change a dependency's version, edit its `version` and run `./script/build_ios.sh -P`. This updates the package's version in the Xcode project, whether the new version is higher or lower, and resolves the packages again. Commit the changes to `project.pbxproj` and `Package.resolved` along with the JSON file. Package references that were set to a branch, revision or version range in Xcode are left as they are, with a warning.
 
@@ -798,7 +809,7 @@ If using Android Studio, make sure to open the root Gradle project from the `com
 The iOS build process involves several steps that are orchestrated automatically:
 
 1. **Download Godot Headers** (if needed):
-   - Downloads a pre-built Godot headers archive from `github.com/godot-mobile-plugins/godot-headers`
+   - Downloads a pre-built Godot headers archive from the [godot-ios-builds releases](https://github.com/godot-mobile-plugins/godot-ios-builds/releases)
    - Version is determined by `godotVersion` and `godotReleaseType` in `godot.properties`
    - Extracted to `ios/godot/` by default, or to the path set by `godot.dir` in `common/local.properties`
    - The download is skipped if the correct version is already present (checked via a `GODOT_VERSION` file), and runs again if the directory has been removed
@@ -810,7 +821,7 @@ The iOS build process involves several steps that are orchestrated automatically
    - Syncs the version into `plugin.xcodeproj/project.pbxproj` automatically
 
 3. **Validate Godot Version**:
-   - Confirms the `GODOT_VERSION` file in the Godot headers directory matches `godotVersion` in `godot.properties`
+   - Confirms the `GODOT_VERSION` file in the Godot headers directory matches `godotVersion` and `godotReleaseType` in `godot.properties`
 
 4. **Update & Resolve SPM Packages**:
    - Reads main-target dependency definitions from `ios/config/spm_dependencies.json` and injects them into the `<pluginModuleName>_plugin` target via `script/spm_manager.rb` (requires Ruby and the `xcodeproj` gem) as compile-only (`--no-link`) dependencies
@@ -828,7 +839,7 @@ The iOS build process involves several steps that are orchestrated automatically
    - After archiving, any compiled object files belonging to linked SPM dependencies are stripped from the plugin's own static library with `ar -d` (Xcode's `--no-link` only prevents Frameworks-phase linking - it still archives every compiled SPM object into the `.a` via `libtool`), so the resulting `{PluginName}.a` contains only the plugin's own object files
    - `createiOSXcframeworks` assembles one XCFramework per variant in `ios/build/framework/`. It combines the device and simulator slices that were built from the current sources, and leaves out a slice from an earlier version. For both slices, run the device build and the simulator build without changing the sources in between
    - **Only the plugin's own xcframeworks** (`PluginName.debug.xcframework`, `PluginName.release.xcframework`) are copied into the plugin directory and included in release archives
-   - SPM dependency xcframeworks produced in `ios/build/DerivedData/` are **not** bundled in the archive; they are resolved by Xcode at Godot iOS export time using the `Package.resolved` file that is committed alongside the Xcode project
+   - SPM dependency xcframeworks produced in `ios/build/DerivedData/` are **not** bundled in the archive; Xcode resolves them for the exported project (see [SPM packages at export time](#spm-packages-at-export-time))
 
 #### Output Locations
 
@@ -839,7 +850,11 @@ The iOS build process involves several steps that are orchestrated automatically
 - **Plugin XCFrameworks:** `ios/build/framework/PluginTemplatePlugin.debug.xcframework`, `PluginTemplatePlugin.release.xcframework`
 - **Release archive:** `release/PluginTemplatePlugin-iOS-v*.zip`
 
-> **Note:** Release archives (iOS and Multi) contain only the plugin's own xcframeworks. SPM dependency xcframeworks are intentionally excluded — they are fetched and linked by Xcode at Godot iOS export time using the `Package.resolved` committed with the Xcode project.
+> **Note:** Release archives (iOS and Multi) contain only the plugin's own xcframeworks. SPM dependency xcframeworks are intentionally excluded.
+
+#### SPM packages at export time
+
+When a project that uses the plugin is exported for iOS, the plugin's export script passes the URL, version and products of each package in `spm_dependencies.json` to Godot's `add_apple_embedded_platform_spm_package()`. Godot adds the packages to the exported Xcode project with exactly these versions, and Xcode resolves and links them there. The plugin's own build can use newer versions: it accepts any version from the listed one up to the next major version, and `Package.resolved` records the one it uses. That file isn't in the release archives and has no effect on the exported project.
 
 ---
 
@@ -861,12 +876,14 @@ These delegate to the following per-language Gradle sub-tasks:
 |------------|----------|----------|------|--------|
 | `checkGdscriptFormat` | `formatGdscriptSource` | GDScript | gdformat | addon |
 | `checkJavaFormat` | `rewriteRun` | Java | Checkstyle / OpenRewrite | android |
+| `checkKotlinFormat` | `formatKotlinSource` | Kotlin | ktlint | android |
 | `checkXmlFormat` | `formatXml` | XML | Prettier | android |
 | `checkObjCFormat` | `formatObjCSource` | ObjC / C++ | clang-format | ios |
 | `checkSwiftFormat` | `formatSwiftSource` | Swift | swiftlint | ios |
 | `checkKtsFormat` | `formatKtsSource` | Gradle KTS | ktlint | common |
 | `checkBashScriptFormat` | `applyBashScriptFormat` | Bash | shellcheck | common |
 | `checkRubyScriptFormat` | `applyRubyScriptFormat` | Ruby | Rubocop | common |
+| `checkYaml` | `formatYaml` | YAML | yamllint, actionlint / yamlfix | common |
 | `checkEditorConfig` | _(n/a)_ | All source and config files except Markdown and YAML | editorconfig-checker | common |
 
 Sub-tasks can also be run individually. For example, to check only GDScript formatting:
@@ -876,7 +893,7 @@ cd common
 ./gradlew :addon:checkGdscriptFormat
 ```
 
-Sub-tasks that require external tools (`ktlint`, `shellcheck`, `editorconfig-checker`, `clang-format`, `swiftlint`, `gdformat`, `rubocop`) will fail with a clear error if the tool is not found on `PATH`. See [Prerequisites](#-prerequisites) for installation instructions.
+Sub-tasks that require external tools (`ktlint`, `shellcheck`, `editorconfig-checker`, `clang-format`, `swiftlint`, `gdformat`, `rubocop`, `yamllint`, `actionlint`, `yamlfix`) will fail with a clear error if the tool is not found on `PATH`. See [Prerequisites](#-prerequisites) for installation instructions.
 
 ---
 
@@ -902,7 +919,7 @@ In order to clean test results and rerun tests, use the following options:
 
 ### Android Unit Tests
 
-Android tests are written with **JUnit 5** and **Mockito** and live under `android/src/test/`.
+Android tests are written with **JUnit 6** and **Mockito** and live under `android/src/test/`.
 
 #### Running Android tests
 
@@ -921,7 +938,7 @@ The `printTestSummary` Gradle task orchestrates three steps automatically:
 
 | Step | Gradle Task | Description |
 |------|-------------|-------------|
-| 1 | `testDebugUnitTest` | Runs all JUnit 5 tests. When it runs as part of `printTestSummary`, `ignoreFailures=true` is set so coverage always runs even if tests fail. |
+| 1 | `testDebugUnitTest` | Runs all JUnit 6 tests. When it runs as part of `printTestSummary`, `ignoreFailures=true` is set so coverage always runs even if tests fail. |
 | 2 | `createDebugUnitTestCoverageReport` | Generates the JaCoCo XML and HTML coverage report. |
 | 3 | `printTestSummary` | Prints a per-suite pass/fail table and overall coverage summary to the console, then exits non-zero if any tests failed. |
 
@@ -945,7 +962,9 @@ Current test dependencies:
 | `org.junit.jupiter:junit-jupiter` | 6.0.3 | JUnit 6 test runner |
 | `org.mockito:mockito-core` | 5.23.0 | Mocking framework |
 | `org.mockito:mockito-junit-jupiter` | 5.23.0 | JUnit Mockito integration |
+| `io.mockk:mockk` | 1.13.17 | Mocking framework for Kotlin |
 | `org.junit.platform:junit-platform-launcher` | 6.0.3 | Required test runtime launcher |
+| `org.khronos:opengl-api` | gl1.1-android-2.1_r1 | OpenGL classes needed at test runtime |
 
 #### Output
 
@@ -955,7 +974,7 @@ Current test dependencies:
 
 #### Writing new Android tests
 
-Place new test files under `android/src/test/java/` (or `kotlin/`) mirroring your main source package. JUnit 5 and Mockito are available without any additional configuration.
+Place new test files under `android/src/test/java/` (or `kotlin/`) mirroring your main source package. JUnit 6, Mockito and MockK (for Kotlin) are available without any additional configuration.
 
 ---
 
@@ -1164,8 +1183,8 @@ Manual end-to-end testing via the demo Godot project:
 Run the demo project on an Android device or simulator directly from Godot editor or export to .apk and...
 
    ```bash
-   # Export Android build from Godot editor, then:
-   adb install demo/export/android/demo.apk
+   # Export the demo as an .apk from the Godot editor, then install that file:
+   adb install /path/to/exported/demo.apk
    adb logcat | grep -i PluginTemplate
    ```
 
@@ -1215,19 +1234,17 @@ This creates:
 - [ ] Update versions in issue templates (`.github/ISSUE_TEMPLATE`)
 - [ ] Run unit tests on both platforms (`./script/build.sh -t`)
 - [ ] Test on both platforms (manual demo app verification)
-- [ ] Build release archives
-- [ ] Create GitHub release
-- [ ] Upload archives to release & publish
-- [ ] Close GitHub milestone (builds the head of `main` and creates a draft release with the archives and `gmp-release.json`; publishing the draft tags the commit that was built)
+- [ ] Merge all changes into `main` and close the milestone's issues (the release notes list them)
+- [ ] Close GitHub milestone (its title must be the same as `pluginVersion`). This builds the head of `main` and creates a draft release with the archives and `gmp-release.json` (see [Draft Release on Milestone Close](#draft-release-on-milestone-close-release-on-milestoneyml))
+- [ ] Review and publish the draft release (publishing tags the commit that was built)
 - [ ] Post GitHub announcement
-- [ ] Update Asset Library listing
 - [ ] Update Asset Store listing
 
 ---
 
 ## <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="24"> GitHub Actions Workflows
 
-This document describes each GitHub Actions workflow in `.github/workflows/`, covering what it does, when it runs, and which tools it relies on.
+This section describes each GitHub Actions workflow in `.github/workflows/`, covering what it does, when it runs, and which tools it relies on.
 
 ---
 
@@ -1245,22 +1262,25 @@ This document describes each GitHub Actions workflow in `.github/workflows/`, co
 
 **Purpose:**
 
-Check that the Android plugin build completes successfully after each PR submission.
+Check that the Android plugin builds and passes its unit tests after each PR submission.
 
 **What it does:**
 
-Builds a debug Android AAR by invoking the `buildAndroidDebug` Gradle task from the `common` project directory. Before running the build, the workflow sets up the full toolchain: Node.js 22 (via `actions/setup-node`, or a manual tarball download when run locally with [act](https://github.com/nektos/act)), JDK 17 (Temurin distribution), and the Android SDK.
+Builds a debug Android AAR with the `buildAndroidDebug` Gradle task, then runs the unit tests with `:android:printTestSummary`, which prints the TEST RESULTS and CODE COVERAGE tables. The JUnit XML results are uploaded as the `android-test-results` artifact even when tests fail, and the job then fails if any test failed.
 
 **Steps summary:**
 
 | Step | Description |
 |------|-------------|
 | Checkout | Checks out the repository |
-| Install Node (act) | Manual Node.js 22 install for local `act` runs |
-| Setup Node (GitHub) | Standard Node.js 22 setup for GitHub-hosted runners |
+| Install Node | Uses the shared `.github/actions/install-node` composite action |
 | Set up JDK | Installs Temurin JDK 17 |
 | Setup Android SDK | Installs the Android SDK via `android-actions/setup-android` |
+| Make Gradle wrapper executable | `chmod +x common/gradlew` |
 | Build Android debug | Runs `./gradlew buildAndroidDebug` from `common/` |
+| Run Android unit tests | Runs `./gradlew :android:printTestSummary` from `common/` (continues on error) |
+| Upload Android test results | Uploads `android/build/test-results/testDebugUnitTest/` |
+| Fail job if tests failed | Re-fails the job after the upload |
 
 ---
 
@@ -1285,8 +1305,8 @@ Builds a debug Android AAR by invoking the `buildAndroidDebug` Gradle task from 
 
 Enforces code style on all Android source files. Four independent checks are run in sequence:
 
-1. **ktlint** — validates Kotlin source files against the project's ktlint rules.
-2. **Checkstyle** — validates Java source files using the project's Checkstyle configuration at `.github/config/checkstyle.xml`. Checkstyle is downloaded directly from its GitHub releases at version 13.3.0.
+1. **ktlint** — validates Kotlin source files against the project's ktlint rules, except files whose names end in `Plugin.kt`.
+2. **Checkstyle** — validates Java source files using the project's Checkstyle configuration at `.github/config/checkstyle.xml`. Checkstyle 12.3.1 is downloaded directly from its GitHub releases.
 3. **Prettier + XML plugin** — validates Android XML resource files using Prettier with the `@prettier/plugin-xml` plugin, configured by `.github/config/prettier.xml.json`.
 4. **editorconfig-checker** — verifies that all `.java`, `.kt`, and `.xml` files comply with the repository's EditorConfig rules (final newlines, no trailing whitespace).
 
@@ -1297,8 +1317,8 @@ Enforces code style on all Android source files. Four independent checks are run
 | Checkout | Checks out the repository |
 | Set up Java | Installs Temurin JDK 21 |
 | Install ktlint | Uses the shared `.github/actions/install-ktlint` composite action |
-| Run ktlint | Lints `android/src/**/*.kt` |
-| Run Checkstyle | Downloads and runs Checkstyle 13.3.0 against `android/src` |
+| Run ktlint | Lints `android/src/**/*.kt`, except `*Plugin.kt` |
+| Run Checkstyle | Downloads and runs Checkstyle against `android/src` |
 | Install Node | Uses the shared `.github/actions/install-node` composite action |
 | Install Prettier and XML plugin | Runs `npm install --save-dev prettier @prettier/plugin-xml` |
 | Check XML formatting | Runs `npx prettier --check` on `android/src/**/*.xml` |
@@ -1307,35 +1327,30 @@ Enforces code style on all Android source files. Four independent checks are run
 
 ---
 
-### Documentation (`docs.yml`)
+### Auto Label Issues (`auto-label-issues.yml`)
 
-**Trigger:** Pushes to `main` that touch any of the following paths:
+**Trigger:** An issue is opened.
 
-- `docs/content/**`
-- `.github/workflows/docs.yml`
-- `docs/zensical.toml`
+**Runner:** `ubuntu-latest`
 
-**Runner:** `ubuntu-22.04`
-
-**Permissions:** `contents: read`, `pages: write`, `id-token: write`
-
-**Concurrency:** Only one deployment runs at a time (`group: pages`); any in-progress run is cancelled when a new one starts.
+**Permissions:** `issues: write`, `contents: read`
 
 **What it does:**
 
-Builds and deploys the project's documentation site to GitHub Pages using the [Zensical](https://pypi.org/project/zensical/) static site generator. The built site is written to `docs/site/`, uploaded as a Pages artifact, and then deployed.
+Sends the title and body of the new issue to Google's Gemini API, together with the labels and descriptions in `.github/config/labels.yml`, and applies the labels that Gemini selects. Temporary API errors are retried, first with the primary model and then with a fallback model. If both fail, the issue stays unlabeled and the run ends with a warning.
+
+The workflow needs a `GEMINI_API_KEY` repository secret.
 
 **Steps summary:**
 
 | Step | Description |
 |------|-------------|
-| Configure Pages | Configures the GitHub Pages environment |
 | Checkout | Checks out the repository |
-| Setup Python | Installs Python 3.x |
-| Install Dependencies | Upgrades pip and installs `zensical` |
-| Build Documentation | Runs `zensical build --clean --config-file docs/zensical.toml` |
-| Upload Pages | Uploads `docs/site` as a Pages artifact |
-| Deploy Pages | Deploys the uploaded artifact to GitHub Pages |
+| Set up Python | Installs Python 3.x |
+| Install Dependencies | Installs `pyyaml` and `google-genai` with pip |
+| Load Labels Configuration | Reads the label names and descriptions from `.github/config/labels.yml` |
+| Analyze Issue with Gemini | Asks Gemini to choose from these labels |
+| Apply Labels to Issue | Runs `gh issue edit --add-label`; skipped when no labels were selected |
 
 ---
 
@@ -1356,8 +1371,8 @@ Builds and deploys the project's documentation site to GitHub Pages using the [Z
 
 Validates GDScript formatting across the addon and demo directories using two tools:
 
-1. **gdformat** (from [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit)) — checks formatting compliance with `--check` (dry run). The `.gdformatrc` configuration file is copied from `.github/config/` to the working directory before checking. Certain auto-generated files are excluded: `AdmobPlugin.gd` and `MediationNetwork.gd` in the addon, and `Main.gd` in the demo. Files under `demo/addons/` are also excluded.
-2. **editorconfig-checker** — verifies final newlines and no trailing whitespace on all `.gd` files (same exclusion for `demo/addons/`).
+1. **gdformat** (from [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit)) — checks formatting compliance with `--check` (dry run). The `.gdformatrc` configuration file is copied from `.github/config/` to the working directory before checking. Files whose names end in `Plugin.gd` are excluded in the addon, and files under `demo/addons/` in the demo.
+2. **editorconfig-checker** — verifies final newlines and no trailing whitespace on all `.gd` files (only `demo/addons/` is excluded).
 
 **Steps summary:**
 
@@ -1453,11 +1468,11 @@ Runs `./gradlew :addon:runIntegrationTests` from `common/`, which downloads the 
 
 **Purpose:**
 
-Check that the iOS plugin build completes successfully after each PR submission.
+Check that the iOS plugin builds and passes its unit tests after each PR submission.
 
 **What it does:**
 
-Builds a debug iOS xcframework. The workflow first downloads the Godot engine sources and generates the Godot header files (both via dedicated Gradle tasks that delegate to `script/build_ios.sh`), then runs the full `buildiOSDebug` Gradle task. This task depends on GDScript generation, iOS config generation, SPM dependency management, and the Xcode build itself.
+Builds a debug iOS xcframework with the `buildiOSDebug` Gradle task, then runs the unit tests in an iOS simulator with `:ios:testiOS`. Both tasks download the Godot files they need (see [Build Process Explained](#build-process-explained) and [iOS Unit Tests](#ios-unit-tests)). The test results are uploaded as the `ios-test-results` artifact even when tests fail, and the job then fails if any test failed. The job is stopped after 60 minutes.
 
 **Steps summary:**
 
@@ -1465,10 +1480,13 @@ Builds a debug iOS xcframework. The workflow first downloads the Godot engine so
 |------|-------------|
 | Checkout | Checks out the repository |
 | Install Node | Uses the shared `.github/actions/install-node` composite action |
+| Read iOS config | Reads `test_destination_name` from `ios/config/ios.properties` |
 | Set up JDK | Installs Temurin JDK 17 |
-| Download Godot | Runs `./gradlew downloadGodot` from `common/` |
-| Generate Godot Headers | Runs `./gradlew generateGodotHeaders` from `common/` |
+| Make Gradle wrapper executable | `chmod +x common/gradlew` |
 | Build iOS debug | Runs `./gradlew buildiOSDebug` from `common/` |
+| Run iOS unit tests | Runs `./gradlew :ios:testiOS` from `common/` (continues on error) |
+| Upload iOS test results | Uploads `ios/build/TestResults/` |
+| Fail job if tests failed | Re-fails the job after the upload |
 
 ---
 
@@ -1509,6 +1527,29 @@ Validates code style on all iOS source files. Three independent checks are run:
 
 ---
 
+### Sync Labels (`label-sync.yml`)
+
+**Trigger:** Pushes to `main` that touch any of the following paths:
+
+- `.github/config/labels.yml`
+
+**Runner:** `ubuntu-latest`
+
+**Permissions:** `issues: write`
+
+**What it does:**
+
+Makes the repository's labels match `.github/config/labels.yml` using [EndBug/label-sync](https://github.com/EndBug/label-sync). Labels that aren't in the file are **deleted**, so add new labels to the file instead of creating them on GitHub.
+
+**Steps summary:**
+
+| Step | Description |
+|------|-------------|
+| Checkout | Checks out `.github/config/labels.yml` |
+| Label Sync | Creates, updates and deletes labels to match the file |
+
+---
+
 ### Properties File Style (`properties-style.yml`)
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
@@ -1535,6 +1576,43 @@ Validates that all `.properties` configuration files comply with the repository'
 
 ---
 
+### Draft Release on Milestone Close (`release-on-milestone.yml`)
+
+**Trigger:** Either of the following:
+
+- A milestone is closed. Its title is used as the version.
+- The workflow is started manually, with the version as input (for example `1.0`).
+
+**Runner:** `macos-latest`
+
+**Permissions:** `contents: write`
+
+**What it does:**
+
+Builds the release archives of the plugin and creates a draft GitHub release for them. The run fails if the version isn't the same as `pluginVersion` in `common/config/plugin.properties`. The job is skipped in template repositories, such as this one, and runs in the plugins created from them.
+
+The draft release has the tag `v<version>`, the three archives and `gmp-release.json`, which tells the [GMP Menu](#gmp-menu) catalog which Godot version and platforms the release supports. Its notes list the closed issues of the milestone. GitHub creates the tag when you publish the draft, on the commit that the archives were built from.
+
+If workflow files on `main` changed after the commit that is being released, GitHub doesn't let the workflow create the release, and the run fails with an error that says so. Start the workflow manually on `main` then.
+
+**Steps summary:**
+
+| Step | Description |
+|------|-------------|
+| Checkout | Checks out the repository with its full history |
+| Read plugin config | Reads the plugin name and version and the Godot version from `common/config/` |
+| Validate plugin version matches milestone or input | Fails if `pluginVersion` is a different version |
+| Install Node | Uses the shared `.github/actions/install-node` composite action |
+| Set up JDK | Installs Temurin JDK 17 |
+| Grant execute permission for Gradle wrapper | `chmod +x common/gradlew` |
+| Setup Android SDK | Installs the Android SDK via `android-actions/setup-android` |
+| Run createArchives | Runs `./gradlew createArchives` from `common/` |
+| Locate release archives | Finds the Android, iOS and Multi archives in `release/` |
+| Write gmp-release.json | Writes the version, minimum Godot version and platforms to `release/gmp-release.json` |
+| Create draft release | Runs `gh release create --draft` with the archives and `gmp-release.json` |
+
+---
+
 ### Script Code Style (`script-style.yml`)
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
@@ -1552,7 +1630,7 @@ Validates that all `.properties` configuration files comply with the repository'
 
 Validates coding style for all shell and Ruby scripts under `script/`. Three tools are run in sequence:
 
-1. **ShellCheck** (v0.10.0) — static analysis for shell scripts (`*.sh`). Downloaded as a pre-built binary.
+1. **ShellCheck** (v0.11.0) — static analysis for shell scripts (`*.sh`). Downloaded as a pre-built binary.
 2. **RuboCop** (1.85.0) — lints Ruby scripts using the configuration at `.github/config/.rubocop.yml`.
 3. **editorconfig-checker** — verifies final newlines and no trailing whitespace on all `.sh` and `.rb` files.
 
@@ -1562,7 +1640,7 @@ Validates coding style for all shell and Ruby scripts under `script/`. Three too
 |------|-------------|
 | Checkout | Checks out the repository |
 | Install Node | Uses the shared `.github/actions/install-node` composite action |
-| Install ShellCheck | Downloads ShellCheck v0.10.0 binary and adds it to `$GITHUB_PATH` |
+| Install ShellCheck | Downloads the ShellCheck binary and adds it to `$GITHUB_PATH` |
 | Run ShellCheck | Runs `shellcheck` on all `*.sh` files under `script/` |
 | Set up Ruby | Installs Ruby 3.2 via `ruby/setup-ruby` with bundler cache |
 | Install RuboCop | Runs `gem install rubocop -v 1.85.0` |
@@ -1572,15 +1650,44 @@ Validates coding style for all shell and Ruby scripts under `script/`. Three too
 
 ---
 
+### YAML Style (`yaml-style.yml`)
+
+**Trigger:** Pull requests targeting `main` that touch any of the following paths:
+
+- `.github/**/*.yml`
+- `.github/**/*.yaml`
+
+**Runner:** `ubuntu-latest`
+
+**What it does:**
+
+Checks the YAML files under `.github/`, including the workflows, composite actions and issue forms, using two tools:
+
+1. **yamllint** — checks the style of all YAML files using the configuration at `.github/config/.yamllint.yml`.
+2. **actionlint** — checks the workflows for errors, such as invalid syntax or expressions.
+
+**Steps summary:**
+
+| Step | Description |
+|------|-------------|
+| Checkout | Checks out the repository |
+| Install Linting Tools | Installs `yamllint` with apt and downloads the latest `actionlint` |
+| Check YAML Style (yamllint) | Runs `yamllint .github/ --config-file .github/config/.yamllint.yml` |
+| Validate Actions Syntax (actionlint) | Runs `actionlint` from the repository root |
+
+---
+
 ### Shared Composite Actions
 
 Several workflows reference local composite actions under `.github/actions/` rather than repeating installation steps inline. The following shared actions are used across multiple workflows:
 
 | Action | Used by |
 |--------|---------|
-| `install-node` | `android-style`, `gradle-kts-style`, `ios-ci`, `script-style` |
+| `install-node` | `android-ci`, `android-style`, `gradle-kts-style`, `ios-ci`, `release-on-milestone`, `script-style` |
 | `install-ktlint` | `android-style`, `gradle-kts-style` |
 | `install-ec` | `android-style`, `gdscript-style`, `gradle-kts-style`, `properties-style`, `script-style` |
+
+`install-node` installs Node.js 24. When the workflows run locally with [act](https://github.com/nektos/act), it downloads Node.js directly instead of using `actions/setup-node`.
 
 ---
 
@@ -1649,7 +1756,7 @@ rm -rf ios/build/DerivedData
 **Problem:** Godot version mismatch (headers directory contains the wrong version)
 ```bash
 # The GODOT_VERSION file in the headers directory must match
-# the godotVersion property in common/config/godot.properties.
+# <godotVersion>-<godotReleaseType> from common/config/godot.properties.
 # Solution: remove the existing headers directory and re-download
 ./script/build_ios.sh -gG
 ```
@@ -1708,7 +1815,7 @@ rm -rf common/build-logic/bin common/build-logic/build common/build-logic/.gradl
 
 #### Tests
 
-**Problem:** Android tests fail with `ClassNotFoundException` for JUnit 5
+**Problem:** Android tests fail with `ClassNotFoundException` for JUnit
 ```bash
 # Solution: ensure the test runtime launcher is on the classpath.
 # Check that common/gradle/libs.versions.toml includes:
@@ -1779,24 +1886,15 @@ xcrun simctl list devices available
 
 ### Commit Messages
 
-Use conventional commits format:
+Start with one line in the past tense that says what the change did, without a type prefix. Add details in the body if they're needed. For example:
 
 ```
-type(scope): subject
-
-body
-
-footer
+Added donation prompts to the forms and README
+Fixed release notes listing at most 30 of the milestone's issues
+Made Android unit test tasks fail when a test fails
 ```
 
-Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`
-
-Examples:
-```
-feat(android): add support for native ads
-fix(ios): resolve banner positioning issue
-docs: update installation instructions
-```
+Write pull request titles the same way. Pull requests are squashed into a single commit when they're merged.
 
 ### Pull Request Process
 

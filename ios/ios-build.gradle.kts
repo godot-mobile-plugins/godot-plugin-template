@@ -1470,8 +1470,8 @@ tasks {
 
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-        // SPM dependencies are resolved by Xcode at Godot export time via the
-        // project's Package.resolved. Only the plugin's own xcframeworks are copied here.
+        // SPM dependencies aren't copied. The export plugin adds them to the exported project,
+        // where Xcode resolves them. Only the plugin's own xcframeworks are copied here.
         outputs.dir(destDir)
 
         into("ios/plugins/${pluginConfig.pluginName}") {
