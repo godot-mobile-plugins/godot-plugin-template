@@ -1280,6 +1280,35 @@ This section describes each GitHub Actions workflow in `.github/workflows/`, cov
 
 ---
 
+### Add Issues to Project (`add-to-project.yml`)
+
+**Trigger:** An issue is opened.
+
+**Runner:** `ubuntu-latest`
+
+**Permissions:** None. The workflow uses its own token instead of `GITHUB_TOKEN`, which can't write to organization projects.
+
+**What it does:**
+
+Adds the new issue to the organization project [GMP Feature and Bug Priorities](https://github.com/orgs/godot-mobile-plugins/projects/1) with [actions/add-to-project](https://github.com/actions/add-to-project). To give new items a status, turn on the built-in "Item added to project" workflow in the project.
+
+The workflow needs an `ADD_TO_PROJECT_TOKEN` secret. Without it, for example in forks, the step is skipped and the run succeeds. To set it up for all plugin repositories, an owner of the organization:
+
+1. Creates a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with the organization as the resource owner, access to the plugin repositories, the organization permission **Projects** (read and write) and the repository permission **Issues** (read-only).
+2. Adds the token as an [organization secret](https://github.com/organizations/godot-mobile-plugins/settings/secrets/actions) named `ADD_TO_PROJECT_TOKEN`, and gives the plugin repositories access to it.
+
+When the token expires, the runs fail until the secret has a new one.
+
+To use another project, change `project-url` in the workflow.
+
+**Steps summary:**
+
+| Step | Description |
+|------|-------------|
+| Add issue to project | Adds the issue to the project; skipped when `ADD_TO_PROJECT_TOKEN` isn't set |
+
+---
+
 ### Android CI (`android-ci.yml`)
 
 **Trigger:** Pull requests targeting `main` that touch any of the following paths:
