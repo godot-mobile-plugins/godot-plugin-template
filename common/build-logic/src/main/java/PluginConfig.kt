@@ -44,6 +44,12 @@ data class PluginConfig(
     val iosDeinitializationMethod: String
         get() = "${pluginModuleName}_plugin_deinit"
 
+    /** Directory of the plugin's AAR for [variant] (`debug` or `release`), relative to `addons/`. */
+    fun androidLibraryDir(variant: String): String = "$pluginName/bin/$variant"
+
+    /** Filename of the plugin's AAR for [variant] (`debug` or `release`). */
+    fun androidLibraryFile(variant: String): String = "$pluginName-$variant.aar"
+
     companion object {
         /**
          * Loads a [PluginConfig] from `config/plugin.properties` inside [gradleRootDir]

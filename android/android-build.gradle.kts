@@ -247,7 +247,7 @@ fun TaskContainerScope.registerAndroidBuildVariant(variant: String) {
 
         into("$pluginDir/android")
         // Both variants are assembled in the same directory
-        preserve { include("addons/${pluginConfig.pluginName}/bin/$otherVariant/**") }
+        preserve { include("addons/${pluginConfig.androidLibraryDir(otherVariant)}/**") }
 
         from("$repositoryRootDir/addon/build/output") {
             include("addons/${pluginConfig.pluginName}/**")
@@ -255,8 +255,8 @@ fun TaskContainerScope.registerAndroidBuildVariant(variant: String) {
         }
 
         from("$projectDir/build/outputs/aar") {
-            include("${pluginConfig.pluginName}-$variant.aar")
-            into("addons/${pluginConfig.pluginName}/bin/$variant")
+            include(pluginConfig.androidLibraryFile(variant))
+            into("addons/${pluginConfig.androidLibraryDir(variant)}")
         }
 
         doLast { println("Android $variant build completed at: ${buildTimestamp()}") }

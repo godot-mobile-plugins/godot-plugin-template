@@ -6,18 +6,22 @@
 #
 # Usage (normally invoked by `./gradlew :addon:runIntegrationTests`):
 #   godot --headless --path <project> --script res://runner/IntegrationTestRunner.gd -- --junit-dir=<dir>
+#   godot --headless --editor --path <project> --script res://runner/IntegrationTestRunner.gd -- \
+#       --junit-dir=<dir> --tests-dir=res://tests/editor
 #
-# Runs every res://tests/*.gd suite (scripts extending IntegrationTest), prints one line per test
-# and writes one JUnit XML file per suite into --junit-dir. Exits with code 1 when any test fails
-# or no tests were found.
+# Runs every *.gd suite (scripts extending IntegrationTest) directly in --tests-dir (res://tests by
+# default), prints one line per test and writes one JUnit XML file per suite into --junit-dir.
+# Exits with code 1 when any test fails or no tests were found.
+@tool
 extends SceneTree
 
-const TESTS_DIR: String = "res://tests"
+const DEFAULT_TESTS_DIR: String = "res://tests"
 const TEST_PREFIX: String = "test_"
 const LOAD_TEST_NAME: String = "_load_suite"
 
 var _collector: ErrorCollector = ErrorCollector.new()
 var _junit_dir: String = ""
+var _tests_dir: String = DEFAULT_TESTS_DIR
 
 
 func _initialize() -> void:
@@ -25,6 +29,8 @@ func _initialize() -> void:
 	for __arg in OS.get_cmdline_user_args():
 		if __arg.begins_with("--junit-dir="):
 			_junit_dir = __arg.trim_prefix("--junit-dir=")
+		elif __arg.begins_with("--tests-dir="):
+			_tests_dir = __arg.trim_prefix("--tests-dir=")
 	_run.call_deferred()
 
 
@@ -43,13 +49,16 @@ func _run() -> void:
 	print("Integration tests: %d run, %d failed" % [__total, __failed])
 	OS.remove_logger(_collector)
 	if __total == 0:
-		printerr("No integration tests found in %s" % TESTS_DIR)
+		printerr("No integration tests found in %s" % _tests_dir)
+	if Engine.is_editor_hint():
+		# Hides the errors about leaked objects that the editor always logs when it is closed like this
+		Engine.print_error_messages = false
 	quit(1 if __failed > 0 or __total == 0 else 0)
 
 
 func _find_suite_files() -> PackedStringArray:
 	var __files: PackedStringArray = []
-	for __file in DirAccess.get_files_at(TESTS_DIR):
+	for __file in DirAccess.get_files_at(_tests_dir):
 		if __file.ends_with(".gd"):
 			__files.append(__file)
 	__files.sort()
@@ -63,7 +72,7 @@ func _run_suite(a_file: String) -> Array[Dictionary]:
 	# Loading the suite also compiles every script it references (e.g. the plugin's classes),
 	# so errors logged here are reported as a failed test case instead of being lost.
 	_collector.take_errors()
-	var __script: Script = load(TESTS_DIR.path_join(a_file))
+	var __script: Script = load(_tests_dir.path_join(a_file))
 	var __suite: IntegrationTest = null
 	if __script != null and __script.can_instantiate():
 		__suite = __script.new() as IntegrationTest
@@ -72,6 +81,8 @@ func _run_suite(a_file: String) -> Array[Dictionary]:
 		var __failures: PackedStringArray = []
 		if __suite == null:
 			__failures.append("Could not load %s as an IntegrationTest suite." % a_file)
+			if Engine.is_editor_hint() and __script != null and not __script.is_tool():
+				__failures.append("Suites that run in the editor need the @tool annotation.")
 		for __error in __load_errors:
 			__failures.append("Error while loading suite: %s" % __error)
 		__cases.append(_report(__suite_name, LOAD_TEST_NAME, __failures, 0.0))

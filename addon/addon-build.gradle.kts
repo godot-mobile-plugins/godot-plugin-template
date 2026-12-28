@@ -2,6 +2,7 @@
 // © 2024-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
 //
 
+import groovy.json.JsonOutput
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.process.ExecOperations
 import javax.inject.Inject
@@ -470,7 +471,8 @@ tasks {
     // prepareIntegrationTestProject -> assembles a throw-away Godot project from
     //                          src/test/integration/ plus the generated addon files
     // runIntegrationTests   -> imports the project, runs the GDScript runner in
-    //                          headless Godot and prints the TEST RESULTS table
+    //                          headless Godot, once as a game and once as the
+    //                          editor, and prints the TEST RESULTS table
 
     val editorPlatform = runCatching { GodotEditorPlatform.current() }
     val godotEditorDir =
@@ -569,6 +571,32 @@ tasks {
         into(integrationTestProjectDir)
         // Keep Godot's import cache between runs; --import refreshes it.
         preserve { include(".godot/**") }
+
+        // What the export plugins must return, for the tests in tests/editor/
+        val expectedExport =
+            JsonOutput.toJson(
+                mapOf(
+                    "android_libraries" to
+                        listOf("debug", "release").associateWith {
+                            "${pluginConfig.androidLibraryDir(it)}/${pluginConfig.androidLibraryFile(it)}"
+                        },
+                    "constants" to
+                        mapOf(
+                            "ANDROID_DEPENDENCIES" to androidDependencies.map { it.toString() },
+                            "IOS_PLATFORM_VERSION" to iosConfig.platformVersion,
+                            "IOS_FRAMEWORKS" to iosConfig.frameworks,
+                            "IOS_EMBEDDED_FRAMEWORKS" to iosConfig.embeddedFrameworks,
+                            "IOS_LINKER_FLAGS" to iosConfig.linkerFlags,
+                            "IOS_BUNDLE_FILES" to iosConfig.bundleFiles,
+                            "SPM_DEPENDENCIES" to
+                                iosConfig.spmDependencies.map {
+                                    mapOf("url" to it.url, "version" to it.version, "products" to it.products)
+                                },
+                        ),
+                ),
+            )
+        inputs.property("expectedExport", expectedExport)
+        doLast { destinationDir.resolve("expected_export.json").writeText(expectedExport) }
     }
 
     register("runIntegrationTests") {
@@ -621,20 +649,33 @@ tasks {
             }
 
             // 2. Run the tests; the runner writes one JUnit XML file per suite into resultsDir
-            val runResult =
-                execOps.exec {
-                    commandLine(
-                        godot.absolutePath,
-                        "--headless",
-                        "--path",
-                        projectPath,
-                        "--script",
-                        "res://runner/IntegrationTestRunner.gd",
-                        "--",
-                        "--junit-dir=${resultsDir.absolutePath}",
-                    )
-                    isIgnoreExitValue = true
-                }
+            fun runTests(
+                testsDir: String,
+                vararg options: String,
+            ): Int =
+                execOps
+                    .exec {
+                        commandLine(
+                            godot.absolutePath,
+                            "--headless",
+                            *options,
+                            "--path",
+                            projectPath,
+                            "--script",
+                            "res://runner/IntegrationTestRunner.gd",
+                            "--",
+                            "--junit-dir=${resultsDir.absolutePath}",
+                            "--tests-dir=$testsDir",
+                        )
+                        isIgnoreExitValue = true
+                    }.exitValue
+
+            val exitCodes =
+                listOf(
+                    runTests("res://tests"),
+                    // Godot only creates export plugins in the editor
+                    runTests("res://tests/editor", "--editor"),
+                )
 
             val suites = parseSuiteResults(resultsDir)
             printTestResultsTable(
@@ -647,9 +688,9 @@ tasks {
             )
             failBuildIfTestsFailed(suites)
 
-            if (runResult.exitValue != 0) {
+            exitCodes.firstOrNull { it != 0 }?.let { exitCode ->
                 throw GradleException(
-                    "Godot exited with code ${runResult.exitValue} while running the integration tests - " +
+                    "Godot exited with code $exitCode while running the integration tests - " +
                         "see the Godot output above.",
                 )
             }
