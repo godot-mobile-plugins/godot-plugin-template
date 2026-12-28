@@ -5,6 +5,7 @@
 # Captures every engine error and warning (push_error, push_warning, script errors) while the
 # integration tests run, so that tests can assert on them and unexpected errors fail the test.
 # Loggers may be called from any thread, hence the mutex.
+@tool
 class_name ErrorCollector extends Logger
 
 var _mutex: Mutex = Mutex.new()

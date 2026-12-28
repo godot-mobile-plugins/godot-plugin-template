@@ -1111,7 +1111,7 @@ Objective-C++ tests: add a `.mm` file to `ios/src/test/unit/`. Import `plugin_te
 
 ### Integration Tests (headless Godot)
 
-The integration tests start the Godot editor binary in headless mode (no window) and check the plugin's GDScript side: that the generated addon files load without errors, and that the `PluginTemplate` node behaves correctly when the mobile (Android/iOS) part of the plugin is missing, as on desktop. They use a small custom runner and do not need the Android SDK, Xcode, or a device. Supported on macOS and Linux.
+The integration tests start the Godot editor binary in headless mode (no window) and check the plugin's GDScript side: that the generated addon files load without errors, that the `PluginTemplate` node behaves correctly when the mobile (Android/iOS) part of the plugin is missing, as on desktop, and that the export plugins add the right libraries and settings to an export. They use a small custom runner and do not need the Android SDK, Xcode, or a device. Supported on macOS and Linux.
 
 #### Enabling
 
@@ -1140,8 +1140,8 @@ cd common
 | Step | Gradle Task | Description |
 |------|-------------|-------------|
 | 1 | `downloadGodotEditor` | Downloads `Godot_v<version>-<releaseType>_<platform>.zip` from `godotengine/godot-builds` releases and extracts it. Skipped when the matching version is already cached. |
-| 2 | `prepareIntegrationTestProject` | Generates the addon GDScript (`generateGDScript`, `generateSharedGDScript`, `installGmpMenu`, `copyAssets`) and assembles a Godot project in `addon/build/integration-test/project/` from `addon/src/test/integration/` plus the generated `addons/` folders. The demo project is not used. |
-| 3 | `runIntegrationTests` | Runs `godot --headless --import` so global classes are registered, then runs `res://runner/IntegrationTestRunner.gd`. The runner writes one JUnit XML file per suite; the task prints them with the shared TEST RESULTS table and fails the build if any test failed, Godot exited with an error, or the run took more than 10 minutes. |
+| 2 | `prepareIntegrationTestProject` | Generates the addon GDScript (`generateGDScript`, `generateSharedGDScript`, `installGmpMenu`, `copyAssets`) and assembles a Godot project in `addon/build/integration-test/project/` from `addon/src/test/integration/` plus the generated `addons/` folders. Also writes `expected_export.json`, with the values from the build configuration that the export plugins must use. The demo project is not used. |
+| 3 | `runIntegrationTests` | Runs `godot --headless --import` so global classes are registered, then runs `res://runner/IntegrationTestRunner.gd` twice: normally for the suites in `tests/`, and with `--editor` for the suites in `tests/editor/`. The runner writes one JUnit XML file per suite; the task prints them with the shared TEST RESULTS table and fails the build if any test failed, Godot exited with an error, or the run took more than 10 minutes. |
 
 Godot's import log is saved to `addon/build/integration-test/import.log`.
 
@@ -1164,7 +1164,9 @@ addon/src/test/integration/
 └-- tests/
     ├-- test_gmp_shared_compatibility.gd         # Plugin works with the shared scripts of older releases
     ├-- test_plugin_template_loading.gd          # Addon files load without errors
-    └-- test_plugin_template_without_native.gd   # Behavior when the mobile plugin is missing
+    ├-- test_plugin_template_without_native.gd   # Behavior when the mobile plugin is missing
+    └-- editor/                                  # Suites that run in the editor
+        └-- test_plugin_template_export.gd       # Export plugins return what the build produces
 ```
 
 #### Writing new integration tests
@@ -1186,11 +1188,13 @@ func test_node_can_be_added_to_tree() -> void:
 	__node.free()
 ```
 
+Godot only creates some classes in the editor, such as `EditorExportPlugin`. Put suites that need them into `tests/editor/`, and add the `@tool` annotation above `extends IntegrationTest`.
+
 Available helpers: `assert_true`, `assert_false`, `assert_eq`, `assert_not_null`, `expect_error(substring, count = 1)`, `expect_warning(substring, count = 1)`, `wait_frames(count = 1)` and the `tree` (`SceneTree`) property.
 
 Every engine error logged during a test (including `push_error` and script errors) fails the test unless the test consumes it with `expect_error()`. Warnings (`push_warning`) don't fail a test; use `expect_warning()` to check that one was logged. Errors logged while a suite script is loading are reported as a failed `_load_suite` test case.
 
-The tests run on a Godot editor build, like a project run from the editor. There the plugin node reports the missing mobile singleton as a warning; inside the editor it reports nothing, and exported builds report it as an error.
+The suites in `tests/` run on a Godot editor build, like a project run from the editor. There the plugin node reports the missing mobile singleton as a warning; inside the editor it reports nothing, and exported builds report it as an error.
 
 ---
 
@@ -1512,6 +1516,7 @@ Validates formatting of all Gradle Kotlin DSL build files and of the Kotlin file
 - `addon/config/**`
 - `addon/src/**`
 - `addon/**/*.gradle.kts`
+- `ios/config/**`
 - `.github/workflows/integration-ci.yml`
 
 **Runner:** `ubuntu-22.04`

@@ -8,6 +8,9 @@
 # Any engine error logged during a test fails that test unless the test consumes it with
 # expect_error(). This is how "loads without errors" is checked. Warnings don't fail a test;
 # use expect_warning() to assert that one was logged.
+#
+# The suites in res://tests/editor/ run in the editor, so they need the @tool annotation.
+@tool
 class_name IntegrationTest extends RefCounted
 
 ## SceneTree the tests run in; use it to add nodes and to await frames.

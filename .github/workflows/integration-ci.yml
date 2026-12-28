@@ -11,6 +11,7 @@ on:
       - addon/config/**
       - addon/src/**
       - addon/**/*.gradle.kts
+      - ios/config/**
       - .github/workflows/integration-ci.yml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
