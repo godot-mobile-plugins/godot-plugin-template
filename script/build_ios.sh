@@ -49,7 +49,7 @@ function display_help()
 	echo_yellow "	p	remove SPM packages and build artifacts"
 	echo_yellow "	P	add SPM packages from configuration"
 	echo_yellow "	r	resolve SPM dependencies"
-	echo_yellow "	R	create iOS release archive"
+	echo_yellow "	R	create iOS release archive (device and simulator)"
 	echo_yellow "	s	simulator build; use with -b for simulator debug, -B for simulator release"
 	echo_yellow "	t	run iOS tests (shows per-suite pass/fail table and code coverage)"
 	echo_yellow "	v	verify source code format compliance"

@@ -86,8 +86,7 @@ tasks {
         dependsOn(
             project(":android").tasks.named("buildAndroidDebug"),
             project(":android").tasks.named("buildAndroidRelease"),
-            project(":ios").tasks.named("buildiOS"),
-            project(":ios").tasks.named("copyiOSBuildArtifacts"),
+            project(":ios").tasks.named("checkiOSReleaseFrameworks"),
         )
 
         group = "archive"

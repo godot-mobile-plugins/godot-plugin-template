@@ -1372,9 +1372,15 @@ tasks {
     )
 
     register("buildiOS") {
-        description = "Builds both debug and release"
+        description = "Builds both debug and release (device)"
         group = "build"
         dependsOn("buildiOSDebug", "buildiOSRelease")
+    }
+
+    register("buildiOSSimulator") {
+        description = "Builds both debug and release (simulator)"
+        group = "build"
+        dependsOn("buildiOSDebugSimulator", "buildiOSReleaseSimulator")
     }
 
     val iosBuildTasks =
@@ -1493,6 +1499,48 @@ tasks {
         }
     }
 
+    register("checkiOSReleaseFrameworks") {
+        description = "Builds the xcframeworks for a release and checks that each has a device and a simulator library"
+        group = "verification"
+
+        dependsOn("buildiOS", "buildiOSSimulator", "copyiOSBuildArtifacts")
+
+        val frameworksDir = file("$pluginDir/ios/ios/plugins/${pluginConfig.pluginName}")
+        val execOps = objects.newInstance<Injected>().execOps
+
+        doLast {
+            listOf("debug", "release").forEach { variant ->
+                val framework = frameworksDir.resolve("${pluginConfig.pluginName}.$variant.xcframework")
+                val infoPlist = framework.resolve("Info.plist")
+                if (!infoPlist.exists()) {
+                    throw GradleException("${framework.name} is missing in ${frameworksDir.absolutePath}")
+                }
+
+                val json = java.io.ByteArrayOutputStream()
+                execOps.exec {
+                    commandLine("plutil", "-convert", "json", "-o", "-", infoPlist.absolutePath)
+                    standardOutput = json
+                }
+
+                @Suppress("UNCHECKED_CAST")
+                val info = groovy.json.JsonSlurper().parseText(json.toString("UTF-8")) as Map<String, Any>
+
+                @Suppress("UNCHECKED_CAST")
+                val libraries = info["AvailableLibraries"] as List<Map<String, Any>>
+                // Device libraries have no platform variant
+                val missing =
+                    listOf("device" to null, "simulator" to "simulator")
+                        .filter { (_, platformVariant) ->
+                            libraries.none { it["SupportedPlatformVariant"] == platformVariant }
+                        }.map { (name, _) -> name }
+                if (missing.isNotEmpty()) {
+                    throw GradleException("${framework.name} has no ${missing.joinToString(" and no ")} library")
+                }
+                logger.lifecycle("{} contains: {}", framework.name, libraries.map { it["LibraryIdentifier"] })
+            }
+        }
+    }
+
     register<Copy>("installToDemoiOS") {
         description = "Copies the assembled iOS plugin to demo application's addons directory"
         group = "install"
@@ -1576,7 +1624,7 @@ tasks {
     }
 
     register<Zip>("createiOSArchive") {
-        dependsOn("buildiOS", "copyiOSBuildArtifacts")
+        dependsOn("checkiOSReleaseFrameworks")
 
         group = "archive"
         archiveFileName.set("${pluginConfig.pluginName}-iOS-v${pluginConfig.pluginVersion}.zip")
