@@ -16,7 +16,7 @@ import java.util.Properties
  *
  * val godotConfig = loadGodotConfig()
  * println(godotConfig.godotVersion)    // "4.8"
- * println(godotConfig.godotAarFile)    // "godot-lib-4.8.beta4.aar"
+ * println(godotConfig.godotAarFile)    // "godot-lib-4.8.stable.aar"
  * ```
  *
  * Derived properties ([godotAarUrl], [godotAarFile]) are computed from the raw version
@@ -43,13 +43,13 @@ data class GodotConfig(
                 "$godotVersion-$godotReleaseType/" +
                 "godot-lib.$godotVersion.$godotReleaseType.template_release.aar"
 
-    /** Local filename for the cached AAR in the flat-dir repository, e.g. `godot-lib-4.8.beta4.aar`. */
+    /** Local filename for the cached AAR in the flat-dir repository, e.g. `godot-lib-4.8.stable.aar`. */
     val godotAarFile: String
         get() = "godot-lib-$godotVersion.$godotReleaseType.aar"
 
     /**
      * ZIP archive name for the iOS Simulator debug library,
-     * e.g. `godot-ios-simulator-debug-4.8-beta4.zip`.
+     * e.g. `godot-ios-simulator-debug-4.8-stable.zip`.
      */
     val godotIosSimulatorLibZip: String
         get() = "godot-ios-simulator-debug-$godotVersion-$godotReleaseType.zip"
@@ -65,8 +65,8 @@ data class GodotConfig(
      *
      * Example:
      * ```
-     * https://github.com/godot-mobile-plugins/godot-ios-builds/releases/download/4.8-beta4/
-     *     godot-ios-simulator-debug-4.8-beta4.zip
+     * https://github.com/godot-mobile-plugins/godot-ios-builds/releases/download/4.8-stable/
+     *     godot-ios-simulator-debug-4.8-stable.zip
      * ```
      */
     val godotIosSimulatorLibUrl: String

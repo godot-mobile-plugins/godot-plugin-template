@@ -53,11 +53,11 @@ enum class GodotEditorPlatform(
     }
 }
 
-/** `<version>-<releaseType>`, e.g. `4.8-beta4`. Used as the release tag and cache key. */
+/** `<version>-<releaseType>`, e.g. `4.8-stable`. Used as the release tag and cache key. */
 val GodotConfig.godotVersionString: String
     get() = "$godotVersion-$godotReleaseType"
 
-/** Editor archive name for [platform], e.g. `Godot_v4.8-beta4_linux.x86_64.zip`. */
+/** Editor archive name for [platform], e.g. `Godot_v4.8-stable_linux.x86_64.zip`. */
 fun GodotConfig.godotEditorZip(platform: GodotEditorPlatform): String =
     "Godot_v${godotVersionString}_${platform.archiveSuffix}.zip"
 
